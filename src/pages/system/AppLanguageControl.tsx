@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { Languages, Loader2 } from "lucide-react";
+import { ImageIcon, Languages, Loader2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
 import {
@@ -9,11 +10,43 @@ import {
   LanguageTarget,
 } from "@/services/languagePolicyService";
 
+const WELCOME_WIDTH = 1080;
+const WELCOME_HEIGHT = 1920;
+const WELCOME_MAX_BYTES = 2 * 1024 * 1024;
+
 const emptyPolicy: LanguagePolicy = {
   customer: false,
   shop: false,
   website: false,
+  welcomeImage: null,
 };
+
+async function readImageSize(file: File): Promise<{ width: number; height: number }> {
+  if (typeof createImageBitmap === "function") {
+    try {
+      const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
+      const size = { width: bitmap.width, height: bitmap.height };
+      bitmap.close();
+      return size;
+    } catch {
+      // Some browsers reject the orientation option. The image element below still reads the file.
+    }
+  }
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const image = new Image();
+    image.onload = () => {
+      const size = { width: image.naturalWidth, height: image.naturalHeight };
+      URL.revokeObjectURL(url);
+      resolve(size);
+    };
+    image.onerror = () => {
+      URL.revokeObjectURL(url);
+      reject(new Error("Could not read that picture"));
+    };
+    image.src = url;
+  });
+}
 
 const targets: { key: LanguageTarget; title: string; detail: string }[] = [
   {
@@ -36,7 +69,9 @@ const targets: { key: LanguageTarget; title: string; detail: string }[] = [
 export default function AppLanguageControl() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [uploading, setUploading] = useState(false);
   const [policy, setPolicy] = useState<LanguagePolicy>(emptyPolicy);
+  const fileInput = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -73,6 +108,66 @@ export default function AppLanguageControl() {
       toast.error("Failed to update the language switch");
     } finally {
       setSaving(false);
+    }
+  };
+
+  const clearFileInput = () => {
+    if (fileInput.current) fileInput.current.value = "";
+  };
+
+  const onPickImage = async (file: File | undefined) => {
+    if (!file) return;
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+      clearFileInput();
+      toast.error("Use a JPG, PNG, or WebP picture");
+      return;
+    }
+    if (file.size > WELCOME_MAX_BYTES) {
+      clearFileInput();
+      toast.error("That picture is over 2 MB. Export it under 2 MB");
+      return;
+    }
+    try {
+      const size = await readImageSize(file);
+      if (size.width < WELCOME_WIDTH || size.height < WELCOME_HEIGHT) {
+        clearFileInput();
+        toast.error(
+          `This picture is ${size.width}×${size.height}. Upload ${WELCOME_WIDTH}×${WELCOME_HEIGHT} pixels.`,
+        );
+        return;
+      }
+    } catch {
+      clearFileInput();
+      toast.error("Could not read that picture");
+      return;
+    }
+
+    setUploading(true);
+    try {
+      const next = await languagePolicyService.uploadWelcomeImage(file);
+      setPolicy(next);
+      toast.success("Language screen picture updated");
+    } catch (error) {
+      console.error("Failed to upload the language screen picture:", error);
+      const message = error instanceof Error ? error.message : "Failed to upload the picture";
+      toast.error(message);
+    } finally {
+      setUploading(false);
+      clearFileInput();
+    }
+  };
+
+  const onRemoveImage = async () => {
+    setUploading(true);
+    try {
+      const next = await languagePolicyService.removeWelcomeImage();
+      setPolicy(next);
+      toast.success("Language screen is white again");
+    } catch (error) {
+      console.error("Failed to remove the language screen picture:", error);
+      toast.error("Failed to remove the picture");
+    } finally {
+      setUploading(false);
     }
   };
 
@@ -154,6 +249,74 @@ export default function AppLanguageControl() {
             </CardContent>
           </Card>
         ))}
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2 text-lg">
+            <ImageIcon className="h-5 w-5" />
+            Language screen picture
+          </CardTitle>
+          <CardDescription>
+            This is the background behind the language choices the first time someone opens the website. Leave it empty and the screen stays white.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-5">
+          <div className="rounded-lg border bg-muted/40 p-4 text-sm">
+            <p className="font-medium">Upload {WELCOME_WIDTH} × {WELCOME_HEIGHT} pixels.</p>
+            <p className="mt-1 text-muted-foreground">
+              Portrait JPG, PNG, or WebP, up to 2 MB. The picture fills the screen and is cropped at the edges on some phones. The three language buttons sit in a white panel in the center, so keep words and faces out of that middle band. A smaller file looks soft and gets rejected.
+            </p>
+          </div>
+
+          <div className="mx-auto w-[180px]">
+            <div className="relative aspect-[9/16] overflow-hidden rounded-[28px] border bg-white">
+              {policy.welcomeImage ? (
+                <img
+                  src={policy.welcomeImage}
+                  alt=""
+                  className="absolute inset-0 h-full w-full object-cover object-center"
+                />
+              ) : null}
+              <div className="absolute inset-0 flex items-center justify-center p-4">
+                <div className="w-full space-y-1.5 rounded-2xl bg-white p-3 shadow-sm">
+                  <div className="rounded-lg border py-1 text-center text-[11px]">ไทย</div>
+                  <div className="rounded-lg border py-1 text-center text-[11px]">English</div>
+                  <div className="rounded-lg border py-1 text-center text-[11px]">မြန်မာ</div>
+                </div>
+              </div>
+            </div>
+            <p className="mt-2 text-center text-xs text-muted-foreground">How it sits on a phone</p>
+          </div>
+
+          <input
+            ref={fileInput}
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            className="hidden"
+            onChange={(event) => void onPickImage(event.target.files?.[0])}
+          />
+          <div className="flex flex-wrap gap-2">
+            <Button
+              type="button"
+              disabled={loading || uploading}
+              onClick={() => fileInput.current?.click()}
+            >
+              {uploading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+              {policy.welcomeImage ? "Replace picture" : "Upload picture"}
+            </Button>
+            {policy.welcomeImage ? (
+              <Button
+                type="button"
+                variant="outline"
+                disabled={uploading}
+                onClick={() => void onRemoveImage()}
+              >
+                Remove picture
+              </Button>
+            ) : null}
+          </div>
+        </CardContent>
+      </Card>
     </div>
   );
 }
