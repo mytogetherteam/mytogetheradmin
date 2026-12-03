@@ -71,7 +71,9 @@ export default function ManageNews() {
       if (result && result.length > 0) {
         toast.success(`AI News Published: "${result[0].title}"`);
       } else {
-        toast.info("Auto-post completed. Check the latest news below.");
+        toast.warning(
+          "Auto-post completed: No new articles published (recent news topics are already covered).",
+        );
       }
       void refetch();
     } catch (e) {

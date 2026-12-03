@@ -28,6 +28,19 @@ export interface NewsDTO {
   updatedAt: string;
 }
 
+export interface GenerateNewsAiPayload {
+  prompt: string;
+  category?: 'BANGKOK_LIFE' | 'IMMIGRATION_VISA' | 'WEATHER_TRAFFIC' | 'GENERAL';
+}
+
+export interface GenerateNewsAiResponse {
+  title: string;
+  description: string;
+  category: 'BANGKOK_LIFE' | 'IMMIGRATION_VISA' | 'WEATHER_TRAFFIC' | 'GENERAL';
+  suggestedPhoto?: string;
+  warning?: string;
+}
+
 export interface PaginatedNews {
   content: NewsDTO[];
   totalElements: number;
@@ -85,6 +98,13 @@ export const NewsService = {
   autoPostBangkokNews: async (count: number = 1): Promise<NewsDTO[]> => {
     return handleApiCall(() =>
       api.post(`${config.endpoints.admin.news.base}/auto-post-bangkok?count=${count}`, {}),
+    );
+  },
+
+  /** Generate an AI news draft from prompt/topic using Gemini. */
+  generateNewsAi: async (payload: GenerateNewsAiPayload): Promise<GenerateNewsAiResponse> => {
+    return handleApiCall(() =>
+      api.post(`${config.endpoints.admin.news.base}/generate-ai`, payload),
     );
   },
 };

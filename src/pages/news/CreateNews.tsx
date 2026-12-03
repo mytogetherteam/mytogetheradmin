@@ -19,8 +19,10 @@ import {
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
-import { Upload, X, Trash2, Loader2 } from "lucide-react";
+import { Upload, X, Trash2, Loader2, Sparkles } from "lucide-react";
 import { useNavigate, useSearchParams } from "react-router-dom";
+import { toast } from "sonner";
+import { handleApiError } from "@/lib/error-utils";
 import {
   Dialog,
   DialogContent,
@@ -31,7 +33,7 @@ import {
 } from "@/components/ui/dialog";
 import { Switch } from "@/components/ui/switch";
 import { newsSchema, type NewsFormValues } from "@/schemas/news.schema";
-import type { NewsPhotoDTO } from "@/services/newsService";
+import { NewsService, type NewsPhotoDTO } from "@/services/newsService";
 
 const MAX_PHOTOS = 10;
 
@@ -64,6 +66,14 @@ export default function CreateNews() {
   const [newFiles, setNewFiles] = useState<File[]>([]);
   const [newPreviews, setNewPreviews] = useState<string[]>([]);
 
+  // AI News Generator state
+  const [aiDialogOpen, setAiDialogOpen] = useState(false);
+  const [aiPrompt, setAiPrompt] = useState("");
+  const [aiCategory, setAiCategory] = useState<
+    "BANGKOK_LIFE" | "IMMIGRATION_VISA" | "WEATHER_TRAFFIC" | "GENERAL"
+  >("BANGKOK_LIFE");
+  const [isGeneratingAi, setIsGeneratingAi] = useState(false);
+
   const {
     register,
     handleSubmit,
@@ -79,6 +89,42 @@ export default function CreateNews() {
       isActive: true,
     },
   });
+
+  const handleGenerateAiNews = async () => {
+    if (!aiPrompt.trim()) {
+      toast.error("Please enter a news topic, headline, or event description.");
+      return;
+    }
+    setIsGeneratingAi(true);
+    try {
+      const generated = await NewsService.generateNewsAi({
+        prompt: aiPrompt.trim(),
+        category: aiCategory,
+      });
+
+      if (generated && generated.title && generated.description) {
+        reset({
+          title: generated.title,
+          description: generated.description,
+          isActive: true,
+        });
+
+        if (generated.warning) {
+          toast.warning(generated.warning);
+        } else {
+          toast.success("AI news article generated successfully! You can review and publish.");
+        }
+        setAiDialogOpen(false);
+        setAiPrompt("");
+      } else {
+        toast.error("Could not generate news article from the given prompt.");
+      }
+    } catch (err: any) {
+      handleApiError(err, "Failed to generate AI news");
+    } finally {
+      setIsGeneratingAi(false);
+    }
+  };
 
   const title = watch("title");
 
@@ -184,11 +230,23 @@ export default function CreateNews() {
       </div>
 
       <Card className="border-solid">
-        <CardHeader>
-          <CardTitle>News Details</CardTitle>
-          <CardDescription>
-            Enter the title and description in each language and attach photos.
-          </CardDescription>
+        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-4">
+          <div>
+            <CardTitle>News Details</CardTitle>
+            <CardDescription>
+              Enter the title and description, or use AI to draft an engaging Myanmar news article.
+            </CardDescription>
+          </div>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="border-amber-400 bg-amber-50 hover:bg-amber-100 text-amber-900 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-300 font-medium shadow-sm transition-all hover:scale-[1.02]"
+            onClick={() => setAiDialogOpen(true)}
+          >
+            <Sparkles className="mr-2 h-4 w-4 text-amber-600 dark:text-amber-400" />
+            AI Draft Assistant
+          </Button>
         </CardHeader>
         <CardContent>
           <form className="space-y-6" onSubmit={handleSubmit(onSubmit)}>
@@ -376,6 +434,83 @@ export default function CreateNews() {
               disabled={isDeleting}
             >
               {isDeleting ? "Deleting..." : "Delete News"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* AI News Generator Dialog */}
+      <Dialog open={aiDialogOpen} onOpenChange={setAiDialogOpen}>
+        <DialogContent className="sm:max-w-[550px]">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Sparkles className="h-5 w-5 text-amber-500" />
+              AI News Generator (Gemini)
+            </DialogTitle>
+            <DialogDescription>
+              Enter any topic, raw English headline, or event details. Gemini AI will craft an engaging, informal, storytelling news article in Burmese with lively emojis and structured highlights.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-3">
+            <div className="space-y-2">
+              <Label htmlFor="aiPrompt">News Topic, Event, or Headline</Label>
+              <Textarea
+                id="aiPrompt"
+                rows={4}
+                value={aiPrompt}
+                onChange={(e) => setAiPrompt(e.target.value)}
+                placeholder="e.g. Songkran 2026 water splashing rules in Bangkok, BTS free rides on New Year, or Thailand 90-day online report guidelines for Myanmar workers"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="aiCategory">Category</Label>
+              <select
+                id="aiCategory"
+                className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                value={aiCategory}
+                onChange={(e) =>
+                  setAiCategory(
+                    e.target.value as
+                      | "BANGKOK_LIFE"
+                      | "IMMIGRATION_VISA"
+                      | "WEATHER_TRAFFIC"
+                      | "GENERAL",
+                  )
+                }
+              >
+                <option value="BANGKOK_LIFE">🌆 Bangkok Life & Events</option>
+                <option value="IMMIGRATION_VISA">🛂 Immigration, Visa & Work Permit</option>
+                <option value="WEATHER_TRAFFIC">🚦 Weather & Traffic</option>
+                <option value="GENERAL">📰 General News</option>
+              </select>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => setAiDialogOpen(false)}
+              disabled={isGeneratingAi}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              className="bg-amber-600 hover:bg-amber-700 text-white font-medium"
+              onClick={handleGenerateAiNews}
+              disabled={isGeneratingAi || !aiPrompt.trim()}
+            >
+              {isGeneratingAi ? (
+                <>
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  Generating Article...
+                </>
+              ) : (
+                <>
+                  <Sparkles className="mr-2 h-4 w-4" />
+                  Generate News
+                </>
+              )}
             </Button>
           </DialogFooter>
         </DialogContent>
