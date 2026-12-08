@@ -61,9 +61,15 @@ export default function Marketplace() {
     setLoading(true);
     try {
       const data = await lostFoundService.getCases("MARKET", page, pageSize, query);
-      setPosts(data.content);
-      setTotalPages(Math.max(1, data.totalPages || 1));
-      setTotalElements(data.totalElements ?? data.content.length);
+      const listings = data.content.filter((post) => post.postType === "MARKET");
+      setPosts(listings);
+      if (listings.length === data.content.length) {
+        setTotalPages(Math.max(1, data.totalPages || 1));
+        setTotalElements(data.totalElements ?? listings.length);
+      } else {
+        setTotalPages(1);
+        setTotalElements(listings.length);
+      }
     } catch (error) {
       handleApiError(error, "Failed to load marketplace posts");
     } finally {
@@ -104,7 +110,7 @@ export default function Marketplace() {
         <div>
           <h1 className="text-lg font-semibold md:text-2xl">Marketplace</h1>
           <p className="text-sm text-muted-foreground">
-            Listings people posted from the app. Removing one deletes the photos and comments.
+            Things customers posted for sale. Open a listing to see the photos, price, and description. Removing one deletes the photos and comments.
           </p>
         </div>
       </div>

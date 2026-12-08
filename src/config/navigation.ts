@@ -218,7 +218,21 @@ export const navigationConfig: NavGroup[] = [
         ]
     },
 
-    // ── 6. Community & Content ─────────────────────────────────────────────────
+    // ── 6. Marketplace ─────────────────────────────────────────────────────────
+    {
+        title: "Marketplace",
+        items: [
+            {
+                title: "Marketplace",
+                url: "/marketplace",
+                icon: Store,
+                tooltip: "Things customers posted for sale",
+                roles: AdminRole.ADMIN_SETUP,
+            },
+        ],
+    },
+
+    // ── 7. Community & Content ─────────────────────────────────────────────────
     {
         title: "Community & Content",
         items: [
@@ -236,13 +250,12 @@ export const navigationConfig: NavGroup[] = [
             {
                 title: "Community",
                 icon: Users,
-                tooltip: "Community, Lost & Found, and Marketplace",
+                tooltip: "Community Forum & Lost & Found",
                 roles: AdminRole.ADMIN_SETUP,
                 items: [
                     { title: "Community Posts", url: "/community/posts", icon: FileText },
                     { title: "Comment Board", url: "/community/comments", icon: MessageSquare },
                     { title: "Lost & Found", url: "/lostfound", icon: Package },
-                    { title: "Marketplace", url: "/marketplace", icon: Store }
                 ]
             },
             {
@@ -280,7 +293,7 @@ export const navigationConfig: NavGroup[] = [
         ]
     },
 
-    // ── 7. Moderation & Feedback ───────────────────────────────────────────────
+    // ── 8. Moderation & Feedback ───────────────────────────────────────────────
     {
         title: "Moderation & Feedback",
         items: [
@@ -301,7 +314,7 @@ export const navigationConfig: NavGroup[] = [
         ]
     },
 
-    // ── 8. Master Data & Setup ─────────────────────────────────────────────────
+    // ── 9. Master Data & Setup ─────────────────────────────────────────────────
     {
         title: "Master Data & Setup",
         items: [
@@ -369,7 +382,7 @@ export const navigationConfig: NavGroup[] = [
         ]
     },
 
-    // ── 9. System & Administration ─────────────────────────────────────────────
+    // ── 10. System & Administration ────────────────────────────────────────────
     {
         title: "System & Administration",
         items: [
