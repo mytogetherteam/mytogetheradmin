@@ -84,6 +84,7 @@ const Reviews = lazy(() => import("@/pages/review/Reviews"));
 const ReviewDetail = lazy(() => import("@/pages/review/ReviewDetail"));
 
 const LostFound = lazy(() => import("@/pages/lostfound/LostFound"));
+const Marketplace = lazy(() => import("@/pages/marketplace/Marketplace"));
 
 const CommunityMgt = lazy(() => import("@/pages/community/CommunityMgt"));
 const CommunityPostDetailPage = lazy(() => import("@/pages/community/PostDetailPage"));
@@ -270,6 +271,7 @@ function App() {
                 <Route path="/social-media/posts/:id/edit" element={<SocialPostForm />} />
                 <Route path="/social-media/posts/:id" element={<SocialPostDetailPage />} />
                 <Route path="/lostfound" element={<LostFound />} />
+                <Route path="/marketplace" element={<Marketplace />} />
                 <Route path="/places" element={<ManagePlaces />} />
                 <Route path="/cuisines/manage" element={<ManageCuisines />} />
                 <Route path="/cuisines/create" element={<CuisineForm />} />

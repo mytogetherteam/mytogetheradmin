@@ -236,12 +236,13 @@ export const navigationConfig: NavGroup[] = [
             {
                 title: "Community",
                 icon: Users,
-                tooltip: "Community Forum & Lost & Found",
+                tooltip: "Community, Lost & Found, and Marketplace",
                 roles: AdminRole.ADMIN_SETUP,
                 items: [
                     { title: "Community Posts", url: "/community/posts", icon: FileText },
                     { title: "Comment Board", url: "/community/comments", icon: MessageSquare },
-                    { title: "Lost & Found", url: "/lostfound", icon: Package }
+                    { title: "Lost & Found", url: "/lostfound", icon: Package },
+                    { title: "Marketplace", url: "/marketplace", icon: Store }
                 ]
             },
             {

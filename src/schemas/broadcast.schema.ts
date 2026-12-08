@@ -13,6 +13,7 @@ export const broadcastAudienceSchema = z.enum([
   "MULTI_USER",
   "MULTI_SHOP",
   "AREA",
+  "SHOP_RADIUS",
 ]);
 
 const optionalId = z.number().int().positive().optional();
@@ -43,6 +44,10 @@ export const broadcastFormSchema = z
     /** Whole district, a preset kilometre distance, or a custom number. */
     radiusMode: z.enum(["district", "5", "10", "15", "20", "custom"]).optional(),
     customRadiusKm: z.number().optional(),
+    /** Kilometres from the selected shop. Defaults to 6 in the form. */
+    shopRadiusKm: z.number().optional(),
+    /** How the image is shown. Ignored when no image is attached. */
+    imageLayout: z.enum(["CARD", "FULL"]).optional(),
     sendMode: z.enum(["now", "schedule"]),
     scheduledAt: z.string().optional(),
   })
@@ -81,6 +86,23 @@ export const broadcastFormSchema = z
         path: ["targetDistrictIds"],
         message: "Please select at least one district",
       });
+    }
+    if (values.audience === "SHOP_RADIUS" && values.targetShopId == null) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["targetShopId"],
+        message: "Please select a shop",
+      });
+    }
+    if (values.audience === "SHOP_RADIUS") {
+      const km = values.shopRadiusKm;
+      if (km == null || Number.isNaN(km) || km < 1 || km > 100 || !Number.isInteger(km)) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["shopRadiusKm"],
+          message: "Enter a whole number from 1 to 100",
+        });
+      }
     }
     if (values.audience === "AREA" && values.radiusMode === "custom") {
       const km = values.customRadiusKm;

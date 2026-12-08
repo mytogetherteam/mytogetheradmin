@@ -81,6 +81,7 @@ const AUDIENCE_OPTIONS: {
     { value: "MULTI_USER", label: "Selected Users", icon: Users },
     { value: "MULTI_SHOP", label: "Selected Shops", icon: Store },
     { value: "AREA", label: "Users in an area", icon: MapPin },
+    { value: "SHOP_RADIUS", label: "Around a shop", icon: MapPin },
   ];
 
 const AUDIENCE_BADGE: Record<BroadcastAudience, string> = {
@@ -93,6 +94,7 @@ const AUDIENCE_BADGE: Record<BroadcastAudience, string> = {
   MULTI_USER: "text-cyan-600 bg-cyan-50 border-cyan-100",
   MULTI_SHOP: "text-orange-600 bg-orange-50 border-orange-100",
   AREA: "text-teal-700 bg-teal-50 border-teal-100",
+  SHOP_RADIUS: "text-pink-700 bg-pink-50 border-pink-100",
   USER_GROUP: "text-sky-600 bg-sky-50 border-sky-100",
   SHOP_GROUP: "text-indigo-600 bg-indigo-50 border-indigo-100",
 };
@@ -153,6 +155,8 @@ export default function Broadcast() {
       targetDistrictIds: undefined,
       radiusMode: "district",
       customRadiusKm: undefined,
+      shopRadiusKm: 6,
+      imageLayout: "CARD",
       sendMode: "now",
       scheduledAt: "",
     },
@@ -170,6 +174,9 @@ export default function Broadcast() {
   const sendMode = watch("sendMode");
   const radiusMode = watch("radiusMode");
   const customRadiusKm = watch("customRadiusKm");
+  const shopRadiusKm = watch("shopRadiusKm");
+  const targetShopId = watch("targetShopId");
+  const imageLayout = watch("imageLayout");
   const targetDistrictIds = watch("targetDistrictIds");
 
   const [selectedUserData, setSelectedUserData] = useState<{
@@ -301,7 +308,8 @@ export default function Broadcast() {
     const districtIds = districtKey
       ? districtKey.split(",").map((id) => Number(id)).filter((id) => id > 0)
       : [];
-    if (audience !== "AREA" || districtIds.length === 0) {
+    if (audience !== "AREA") return;
+    if (districtIds.length === 0) {
       setAreaCount(null);
       setAreaCountError(null);
       return;
@@ -331,6 +339,43 @@ export default function Broadcast() {
       clearTimeout(timer);
     };
   }, [audience, districtKey, radiusMode, customRadiusKm]);
+
+  useEffect(() => {
+    if (audience !== "SHOP_RADIUS") return;
+    if (!targetShopId) {
+      setAreaCount(null);
+      setAreaCountError(null);
+      return;
+    }
+    const km = shopRadiusKm ?? 6;
+    if (!Number.isInteger(km) || km < 1 || km > 100) {
+      setAreaCount(null);
+      setAreaCountError(null);
+      return;
+    }
+    let cancelled = false;
+    const timer = setTimeout(() => {
+      BroadcastService.previewShopRadius({ shopId: targetShopId, radiusKm: km })
+        .then((res) => {
+          if (cancelled) return;
+          setAreaCount(res?.count ?? 0);
+          setAreaCountError(null);
+        })
+        .catch((err: unknown) => {
+          if (cancelled) return;
+          setAreaCount(null);
+          setAreaCountError(
+            err instanceof Error && err.message
+              ? err.message
+              : "Could not count users around this shop.",
+          );
+        });
+    }, 400);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [audience, targetShopId, shopRadiusKm]);
 
   const handleSort = (key: string) => setSortConfig(toggleSort(sortConfig, key));
 
@@ -387,10 +432,15 @@ export default function Broadcast() {
       targetUserIds: pendingBroadcast.targetUserIds,
       targetShopIds: pendingBroadcast.targetShopIds,
       targetDistrictIds: pendingBroadcast.targetDistrictIds,
-      radiusKm: areaRadiusKm(
-        pendingBroadcast.radiusMode,
-        pendingBroadcast.customRadiusKm,
-      ),
+      radiusKm:
+        pendingBroadcast.audience === "SHOP_RADIUS"
+          ? (pendingBroadcast.shopRadiusKm ?? 6)
+          : areaRadiusKm(
+              pendingBroadcast.radiusMode,
+              pendingBroadcast.customRadiusKm,
+            ),
+      imageLayout:
+        imageFile && pendingBroadcast.imageLayout === "FULL" ? "FULL" : "CARD",
       image: imageFile,
       scheduledAt:
         pendingBroadcast.sendMode === "schedule" && pendingBroadcast.scheduledAt
@@ -405,14 +455,23 @@ export default function Broadcast() {
     if (pendingBroadcast.audience === "SINGLE_USER") {
       return selectedUserData?.label ? `(${selectedUserData.label})` : undefined;
     }
-    if (pendingBroadcast.audience === "SINGLE_SHOP") {
-      return selectedShopData?.label ? `(${selectedShopData.label})` : undefined;
-    }
     if (pendingBroadcast.audience === "MULTI_USER") {
       return selectedUsers.length ? `(${selectedUsers.length} users)` : undefined;
     }
     if (pendingBroadcast.audience === "MULTI_SHOP") {
       return selectedShops.length ? `(${selectedShops.length} shops)` : undefined;
+    }
+    if (
+      pendingBroadcast.audience === "SINGLE_SHOP" ||
+      pendingBroadcast.audience === "SHOP_RADIUS"
+    ) {
+      const shop = selectedShopData?.label ? selectedShopData.label : undefined;
+      if (pendingBroadcast.audience === "SHOP_RADIUS") {
+        const km = pendingBroadcast.shopRadiusKm ?? 6;
+        const people = areaCount == null ? "" : ` · ${areaCount} users`;
+        return shop ? `(${shop} · ${km} km${people})` : undefined;
+      }
+      return shop ? `(${shop})` : undefined;
     }
     if (pendingBroadcast.audience === "AREA") {
       const names = selectedDistricts.map((d) => d.label).join(", ");
@@ -485,6 +544,7 @@ export default function Broadcast() {
                         setValue("targetDistrictIds", undefined);
                         setValue("radiusMode", "district");
                         setValue("customRadiusKm", undefined);
+                        if (v === "SHOP_RADIUS") setValue("shopRadiusKm", 6);
                         setSelectedUserData(null);
                         setSelectedShopData(null);
                         setSelectedUsers([]);
@@ -540,39 +600,6 @@ export default function Broadcast() {
                   {errors.targetUserId ? (
                     <p className="text-sm text-destructive">
                       {errors.targetUserId.message}
-                    </p>
-                  ) : null}
-                </div>
-              )}
-
-              {audience === "SINGLE_SHOP" && (
-                <div className="space-y-2">
-                  <label className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
-                    Select Shop
-                  </label>
-                  <InfiniteSearchableSelect
-                    fetchData={fetchShopData}
-                    startPage={1}
-                    valueKey="value"
-                    labelKey="label"
-                    selectedValue={selectedShopData}
-                    onChange={(item) => {
-                      const picked = item as {
-                        label: string;
-                        value: string;
-                      } | null;
-                      setSelectedShopData(picked);
-                      setValue(
-                        "targetShopId",
-                        picked ? Number(picked.value) : undefined,
-                        { shouldValidate: true },
-                      );
-                    }}
-                    placeholder="Search shop..."
-                  />
-                  {errors.targetShopId ? (
-                    <p className="text-sm text-destructive">
-                      {errors.targetShopId.message}
                     </p>
                   ) : null}
                 </div>
@@ -710,6 +737,74 @@ export default function Broadcast() {
                     <p className="text-sm text-destructive">
                       {errors.targetShopIds.message}
                     </p>
+                  ) : null}
+                </div>
+              )}
+
+              {(audience === "SINGLE_SHOP" || audience === "SHOP_RADIUS") && (
+                <div className="space-y-2">
+                  <label className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+                    Select Shop
+                  </label>
+                  <InfiniteSearchableSelect
+                    fetchData={fetchShopData}
+                    startPage={1}
+                    valueKey="value"
+                    labelKey="label"
+                    selectedValue={selectedShopData}
+                    onChange={(item) => {
+                      const picked = item as {
+                        label: string;
+                        value: string;
+                      } | null;
+                      setSelectedShopData(picked);
+                      setValue(
+                        "targetShopId",
+                        picked ? Number(picked.value) : undefined,
+                        { shouldValidate: true },
+                      );
+                    }}
+                    placeholder="Search shop..."
+                  />
+                  {errors.targetShopId ? (
+                    <p className="text-sm text-destructive">
+                      {errors.targetShopId.message}
+                    </p>
+                  ) : null}
+                </div>
+              )}
+
+              {audience === "SHOP_RADIUS" && (
+                <div className="space-y-2">
+                  <label className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+                    Distance from the shop
+                  </label>
+                  <Input
+                    type="number"
+                    min={1}
+                    max={100}
+                    step={1}
+                    aria-invalid={Boolean(errors.shopRadiusKm)}
+                    {...register("shopRadiusKm", { valueAsNumber: true })}
+                  />
+                  {errors.shopRadiusKm ? (
+                    <p className="text-sm text-destructive">
+                      {errors.shopRadiusKm.message}
+                    </p>
+                  ) : (
+                    <p className="text-xs text-muted-foreground">
+                      People whose phone reported GPS within this many kilometres
+                      of the shop’s latitude and longitude in the last 7 days.
+                      Saved addresses are not used. Default is 6 km.
+                    </p>
+                  )}
+                  {areaCount != null && (
+                    <p className="text-sm font-medium">
+                      {areaCount.toLocaleString()} {areaCount === 1 ? "user" : "users"} will receive this
+                    </p>
+                  )}
+                  {areaCountError ? (
+                    <p className="text-sm text-destructive">{areaCountError}</p>
                   ) : null}
                 </div>
               )}
@@ -891,7 +986,11 @@ export default function Broadcast() {
                     <img
                       src={imagePreview}
                       alt="Announcement preview"
-                      className="max-h-48 w-full object-cover"
+                      className={
+                        imageLayout === "FULL"
+                          ? "max-h-72 w-full bg-muted object-contain"
+                          : "max-h-48 w-full object-cover"
+                      }
                     />
                     <button
                       type="button"
@@ -913,6 +1012,31 @@ export default function Broadcast() {
                     <span className="text-[10px]">PNG, JPG, WEBP up to 5MB</span>
                   </button>
                 )}
+                {imagePreview ? (
+                  <div className="grid grid-cols-2 gap-2 pt-1">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant={imageLayout !== "FULL" ? "default" : "outline"}
+                      onClick={() => setValue("imageLayout", "CARD")}
+                    >
+                      Cropped card
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant={imageLayout === "FULL" ? "default" : "outline"}
+                      onClick={() => setValue("imageLayout", "FULL")}
+                    >
+                      Whole picture
+                    </Button>
+                  </div>
+                ) : null}
+                {imagePreview && imageLayout === "FULL" ? (
+                  <p className="text-xs text-muted-foreground">
+                    The whole image is shown, with the title and message above it.
+                  </p>
+                ) : null}
               </div>
 
               <div className="space-y-2">
@@ -1076,6 +1200,10 @@ export default function Broadcast() {
                           {h.audience === "AREA"
                             ? ` (${h.targetUserIds?.length ?? 0}${h.radiusKm ? ` · ${h.radiusKm} km` : ""})`
                             : ""}
+                          {h.audience === "SHOP_RADIUS"
+                            ? ` #${h.targetShopId ?? ""}${h.radiusKm ? ` · ${h.radiusKm} km` : ""} (${h.targetUserIds?.length ?? 0})`
+                            : ""}
+                          {h.imageLayout === "FULL" ? " · full image" : ""}
                         </Badge>
                       </TableCell>
                       <TableCell>

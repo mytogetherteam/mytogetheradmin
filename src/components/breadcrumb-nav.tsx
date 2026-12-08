@@ -34,6 +34,7 @@ const routeLabels: Record<string, string> = {
     "posts": "Posts",
     "comments": "Comments",
     "lostfound": "Lost & Found",
+    "marketplace": "Marketplace",
     "marketing": "Marketing",
     "banners": "Banners",
     "background-themes": "Background Themes",

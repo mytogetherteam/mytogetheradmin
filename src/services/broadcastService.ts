@@ -13,7 +13,8 @@ export type BroadcastAudience =
   | "SHOP_GROUP"
   | "MULTI_USER"
   | "MULTI_SHOP"
-  | "AREA";
+  | "AREA"
+  | "SHOP_RADIUS";
 
 export interface BroadcastHistoryItem {
   id: number;
@@ -32,6 +33,8 @@ export interface BroadcastHistoryItem {
   message: string;
   /** Optional image shown with the announcement. */
   imageUrl?: string | null;
+  /** CARD is the cropped banner. FULL shows the whole picture. */
+  imageLayout?: "CARD" | "FULL" | null;
   data?: Record<string, unknown> | null;
   /** ISO datetime. Present when the broadcast is scheduled for later. */
   scheduledAt?: string | null;
@@ -56,8 +59,10 @@ export interface SendBroadcastPayload {
   targetShopIds?: number[];
   /** Required only when audience is AREA. */
   targetDistrictIds?: number[];
-  /** Optional kilometres from each district centre. */
+  /** Optional kilometres from each district centre, or from a shop pin. */
   radiusKm?: number;
+  /** CARD crops the image. FULL shows the whole picture. */
+  imageLayout?: "CARD" | "FULL";
   /** Optional image file to attach to the announcement. */
   image?: File | null;
   /** Optional structured payload (deep-link, image url, etc.). */
@@ -88,7 +93,7 @@ interface BroadcastListResponse {
 export const BroadcastService = {
   /** Queue a broadcast for delivery. Returns immediately. */
   send: async (payload: SendBroadcastPayload): Promise<SendBroadcastResult> => {
-    const { image, targetUserId, targetShopId, targetUserIds, targetShopIds, targetDistrictIds, radiusKm, data, scheduledAt, ...rest } = payload;
+    const { image, targetUserId, targetShopId, targetUserIds, targetShopIds, targetDistrictIds, radiusKm, imageLayout, data, scheduledAt, ...rest } = payload;
 
     // Sent as multipart/form-data so an optional image can be attached; the
     // axios interceptor strips the JSON Content-Type when it sees a FormData body.
@@ -105,6 +110,7 @@ export const BroadcastService = {
     if (targetShopIds?.length) form.append("targetShopIds", JSON.stringify(targetShopIds));
     if (targetDistrictIds?.length) form.append("targetDistrictIds", JSON.stringify(targetDistrictIds));
     if (radiusKm != null) form.append("radiusKm", String(radiusKm));
+    if (imageLayout) form.append("imageLayout", imageLayout);
     if (scheduledAt) form.append("scheduledAt", scheduledAt);
     if (data != null) form.append("data", JSON.stringify(data));
     if (image) form.append("image", image);
@@ -127,6 +133,16 @@ export const BroadcastService = {
       totalElements: res?.totalCount ?? 0,
       totalPages: res?.totalPages ?? 1,
     };
+  },
+
+  /** How many users have a GPS fix within range of one shop. */
+  previewShopRadius: async (payload: {
+    shopId: number;
+    radiusKm?: number;
+  }): Promise<{ count: number }> => {
+    return handleApiCall(() =>
+      api.post(`${config.endpoints.admin.broadcasts.base}/shop-radius-preview`, payload),
+    );
   },
 
   /** How many users currently match an area. */

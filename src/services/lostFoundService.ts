@@ -2,7 +2,7 @@ import { apiClient } from './apiClient';
 import { config } from '@/config/config';
 
 export type LostFoundStatus = 'OPEN' | 'RESOLVED';
-export type LostFoundType = 'LOST' | 'FOUND';
+export type LostFoundType = 'LOST' | 'FOUND' | 'MARKET';
 
 export interface LostFoundPost {
   id: string;
@@ -13,6 +13,7 @@ export interface LostFoundPost {
   status: LostFoundStatus;
   location: string;
   reward?: string;
+  price?: number;
   postedBy: string;
   createdAt: string;
   phoneNumber?: string;
