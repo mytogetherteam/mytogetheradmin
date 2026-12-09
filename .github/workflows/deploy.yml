@@ -54,10 +54,28 @@ jobs:
           VITE_FIREBASE_VAPID_KEY: ${{ secrets.VITE_FIREBASE_VAPID_KEY }}
 
       - name: Check EC2 SSH connectivity
+        id: ec2
         env:
-          EC2_HOST: ${{ secrets.EC2_HOST }}
-          EC2_PORT: ${{ secrets.EC2_PORT || 22 }}
+          RAW_EC2_HOST: ${{ secrets.EC2_HOST }}
+          RAW_EC2_PORT: ${{ secrets.EC2_PORT }}
+          RAW_EC2_USERNAME: ${{ secrets.EC2_USERNAME }}
         run: |
+          EC2_HOST=$(printf '%s' "${RAW_EC2_HOST}" | tr -d '[:space:]')
+          EC2_PORT=$(printf '%s' "${RAW_EC2_PORT}" | tr -d '[:space:]')
+          EC2_PORT=${EC2_PORT:-22}
+          EC2_USERNAME=$(printf '%s' "${RAW_EC2_USERNAME}" | tr -d '[:space:]')
+
+          if [ -z "${EC2_HOST}" ]; then
+            echo "::error::GitHub secret EC2_HOST is empty."
+            exit 1
+          fi
+
+          echo "::add-mask::${EC2_HOST}"
+          echo "::add-mask::${EC2_USERNAME}"
+          echo "host=${EC2_HOST}" >> "${GITHUB_OUTPUT}"
+          echo "port=${EC2_PORT}" >> "${GITHUB_OUTPUT}"
+          echo "username=${EC2_USERNAME}" >> "${GITHUB_OUTPUT}"
+
           RUNNER_IP=$(curl -s --max-time 5 https://checkip.amazonaws.com || echo "unknown")
           echo "GitHub Runner Public IP: ${RUNNER_IP}"
           if ! nc -vz -w 10 "${EC2_HOST}" "${EC2_PORT}"; then
@@ -68,10 +86,10 @@ jobs:
       - name: Deploy to EC2 via SCP
         uses: appleboy/scp-action@v0.1.7
         with:
-          host: ${{ secrets.EC2_HOST }}
-          username: ${{ secrets.EC2_USERNAME }}
+          host: ${{ steps.ec2.outputs.host }}
+          username: ${{ steps.ec2.outputs.username }}
           key: ${{ secrets.EC2_SSH_KEY }}
-          port: ${{ secrets.EC2_PORT || 22 }}
+          port: ${{ steps.ec2.outputs.port }}
           timeout: "60s"
           command_timeout: "10m"
           source: "dist/*"
@@ -81,10 +99,10 @@ jobs:
       - name: Reload Nginx
         uses: appleboy/ssh-action@v1.0.3
         with:
-          host: ${{ secrets.EC2_HOST }}
-          username: ${{ secrets.EC2_USERNAME }}
+          host: ${{ steps.ec2.outputs.host }}
+          username: ${{ steps.ec2.outputs.username }}
           key: ${{ secrets.EC2_SSH_KEY }}
-          port: ${{ secrets.EC2_PORT || 22 }}
+          port: ${{ steps.ec2.outputs.port }}
           timeout: "60s"
           insecure_ignore_host_key: true
           script: |
