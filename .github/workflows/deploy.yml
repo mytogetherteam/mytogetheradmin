@@ -53,13 +53,27 @@ jobs:
           VITE_FIREBASE_APP_ID: ${{ secrets.VITE_FIREBASE_APP_ID }}
           VITE_FIREBASE_VAPID_KEY: ${{ secrets.VITE_FIREBASE_VAPID_KEY }}
 
+      - name: Check EC2 SSH connectivity
+        env:
+          EC2_HOST: ${{ secrets.EC2_HOST }}
+          EC2_PORT: ${{ secrets.EC2_PORT || 22 }}
+        run: |
+          RUNNER_IP=$(curl -s --max-time 5 https://checkip.amazonaws.com || echo "unknown")
+          echo "GitHub Runner Public IP: ${RUNNER_IP}"
+          if ! nc -vz -w 10 "${EC2_HOST}" "${EC2_PORT}"; then
+            echo "::error::Cannot reach EC2 over TCP. Check AWS EC2 Security Group inbound rules (allow SSH port for runner IP ${RUNNER_IP}), EC2 running state, and GitHub secrets EC2_HOST / EC2_PORT."
+            exit 1
+          fi
+
       - name: Deploy to EC2 via SCP
         uses: appleboy/scp-action@v0.1.7
         with:
           host: ${{ secrets.EC2_HOST }}
           username: ${{ secrets.EC2_USERNAME }}
           key: ${{ secrets.EC2_SSH_KEY }}
-          port: ${{ secrets.EC2_PORT }}
+          port: ${{ secrets.EC2_PORT || 22 }}
+          timeout: "60s"
+          command_timeout: "10m"
           source: "dist/*"
           target: "/var/www/admin"
           strip_components: 1
@@ -70,7 +84,8 @@ jobs:
           host: ${{ secrets.EC2_HOST }}
           username: ${{ secrets.EC2_USERNAME }}
           key: ${{ secrets.EC2_SSH_KEY }}
-          port: ${{ secrets.EC2_PORT }}
+          port: ${{ secrets.EC2_PORT || 22 }}
+          timeout: "60s"
           insecure_ignore_host_key: true
           script: |
             sudo systemctl reload nginx
