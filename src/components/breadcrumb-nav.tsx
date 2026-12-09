@@ -42,6 +42,7 @@ const routeLabels: Record<string, string> = {
     "system": "System",
     "free-delivery": "Free Delivery",
     "delivery-range": "Delivery Range",
+    "nearby-radius": "Around the Shop",
     "jobs": "Job Posts",
     "mydays": "Shop MyDays",
     "telegram": "Telegram Restaurants",

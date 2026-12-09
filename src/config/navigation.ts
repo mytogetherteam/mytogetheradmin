@@ -169,6 +169,7 @@ export const navigationConfig: NavGroup[] = [
                     { title: "Flash Events", url: "/flash-events/manage", icon: Zap, roles: AdminRole.ADMIN },
                     { title: "Collections", url: "/collections/manage", icon: Layers, roles: AdminRole.ADMIN },
                     { title: "Shop Coupons", url: "/shop-coupons/manage", icon: TicketPercent, roles: AdminRole.ADMIN },
+                    { title: "Around the Shop", url: "/marketing/nearby-radius", icon: MapPin, roles: AdminRole.ADMIN },
                     { title: "Home Discount Sections", url: "/home-discount-sections/manage", icon: TicketPercent, roles: AdminRole.ADMIN_SETUP }
                 ]
             },

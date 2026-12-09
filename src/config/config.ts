@@ -382,6 +382,7 @@ export const config = {
           config: '/api/admin/free-delivery/config',
         },
         deliveryRange: '/api/admin/delivery-range',
+        nearbyRadius: '/api/admin/nearby-radius',
         configs: {
           base: '/api/admin/configs',
           key: (key: string) => `/api/admin/configs/${key}`,

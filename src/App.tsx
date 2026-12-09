@@ -112,6 +112,7 @@ const ManageBackgroundThemes = lazy(() => import("@/pages/background-themes/Mana
 const CreateBackgroundTheme = lazy(() => import("@/pages/background-themes/CreateBackgroundTheme"));
 const ManageHomeDiscountSections = lazy(() => import("@/pages/home-discount-sections/ManageHomeDiscountSections"));
 const CreateHomeDiscountSection = lazy(() => import("@/pages/home-discount-sections/CreateHomeDiscountSection"));
+const NearbyRadiusPage = lazy(() => import("@/pages/marketing/NearbyRadiusPage"));
 const ManageShopCoupons = lazy(() => import("@/pages/shop-coupons/ManageShopCoupons"));
 const CreateShopCoupon = lazy(() => import("@/pages/shop-coupons/CreateShopCoupon"));
 const ManagePlans = lazy(() => import("@/pages/plans/ManagePlans"));
@@ -350,6 +351,7 @@ function App() {
                 <Route path="/flash-events/create" element={<CreateFlashEvent />} />
 
                 {/* Shop Coupons */}
+                <Route path="/marketing/nearby-radius" element={<NearbyRadiusPage />} />
                 <Route path="/shop-coupons/manage" element={<ManageShopCoupons />} />
                 <Route path="/shop-coupons/create" element={<CreateShopCoupon />} />
 
