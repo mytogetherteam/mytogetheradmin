@@ -1,12 +1,12 @@
 import { useState, useEffect, useMemo } from "react";
-import { useForm, Controller, type Resolver } from "react-hook-form";
+import { useForm, useWatch, Controller, type Resolver } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Upload, X, Trash2, Loader2 } from "lucide-react";
+import { Upload, X, Trash2, Loader2, Sparkles } from "lucide-react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import {
   Dialog,
@@ -27,8 +27,10 @@ import {
 import {
   useCreateVisaMutation,
   useDeleteVisaMutation,
+  useGenerateVisaAiMutation,
   useUpdateVisaMutation,
   useVisa,
+  useVisaAiOptions,
 } from "@/hooks/visa/useVisa";
 import { useVisaCategories } from "@/hooks/visa/useVisaCategory";
 import {
@@ -36,6 +38,7 @@ import {
   visaToFormValues,
   SECTION_LABELS,
   type VisaFormValues,
+  type VisaSection,
 } from "@/schemas/visa.schema";
 
 export default function CreateVisa() {
@@ -47,17 +50,21 @@ export default function CreateVisa() {
 
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [iconFile, setIconFile] = useState<File | null>(null);
-  const [iconPreview, setIconPreview] = useState<string | null>(null);
+  const [iconDataUrl, setIconDataUrl] = useState<string | null>(null);
   const [bannerFile, setBannerFile] = useState<File | null>(null);
-  const [bannerPreview, setBannerPreview] = useState<string | null>(null);
+  const [bannerDataUrl, setBannerDataUrl] = useState<string | null>(null);
+  const [aiSectionOverride, setAiSectionOverride] = useState<VisaSection | null>(null);
+  const [aiTopicOverride, setAiTopicOverride] = useState<string | null>(null);
 
   const { data: visaData, isPending: fetchingVisa } = useVisa(isEditMode ? visaId : undefined);
   const { data: categoriesData, isPending: fetchingCategories } = useVisaCategories({
     page: 1,
     size: 500,
   });
+  const { data: aiOptions } = useVisaAiOptions();
   const { mutate: createVisa, isPending: isCreating } = useCreateVisaMutation();
   const { mutate: updateVisa, isPending: isUpdating } = useUpdateVisaMutation();
+  const { mutate: generateVisaAi, isPending: isGeneratingAi } = useGenerateVisaAiMutation();
   const { mutate: deleteVisa, isPending: isDeleting } = useDeleteVisaMutation({
     navigateOnSuccess: true,
   });
@@ -78,6 +85,7 @@ export default function CreateVisa() {
     handleSubmit,
     control,
     reset,
+    setValue,
     formState: { errors },
   } = useForm<VisaFormValues>({
     resolver: zodResolver(visaFormSchema) as Resolver<VisaFormValues>,
@@ -92,21 +100,103 @@ export default function CreateVisa() {
       descriptionEn: "",
       descriptionMm: "",
       descriptionTh: "",
+      iconUrl: "",
+      bannerUrl: "",
       linkUrl: "",
       displayOrder: undefined,
       isActive: true,
     },
   });
 
+  const watchedCategoryId = useWatch({ control, name: "visaCategoryId" });
+  const watchedIconUrl = useWatch({ control, name: "iconUrl" });
+  const watchedBannerUrl = useWatch({ control, name: "bannerUrl" });
+
+  const selectedCategory = useMemo(
+    () => categories.find((cat) => cat.id === watchedCategoryId),
+    [categories, watchedCategoryId],
+  );
+
+  const aiSection: VisaSection =
+    aiSectionOverride ??
+    selectedCategory?.section ??
+    visaData?.visaCategory?.section ??
+    "VISA_TYPES";
+  const aiTopic = aiTopicOverride ?? (isEditMode ? (visaData?.titleEn ?? "") : "");
+  const iconPreview = iconFile ? iconDataUrl : (watchedIconUrl || null);
+  const bannerPreview = bannerFile ? bannerDataUrl : (watchedBannerUrl || null);
+
   useEffect(() => {
     if (!isEditMode || !visaData || categories.length === 0) return;
 
     reset(visaToFormValues(visaData));
-    setIconPreview(visaData.iconUrl);
-    setBannerPreview(visaData.bannerUrl);
-    setIconFile(null);
-    setBannerFile(null);
   }, [isEditMode, visaData, categories.length, reset]);
+
+  const handleAiSectionChange = (nextSection: VisaSection) => {
+    setAiSectionOverride(nextSection);
+    setAiTopicOverride("");
+  };
+
+  const handleGenerateAi = () => {
+    const topic = aiTopic.trim();
+    if (!topic) return;
+
+    const matchedVisaType =
+      aiSection === "VISA_TYPES"
+        ? aiOptions?.visaTypes.find(
+            (v) => v.slug === topic || v.title === topic || v.code === topic,
+          )
+        : undefined;
+
+    const targetCategoryTitle =
+      selectedCategory?.section === aiSection
+        ? selectedCategory.title
+        : matchedVisaType?.categoryTitle;
+
+    generateVisaAi(
+      {
+        topic: matchedVisaType ? matchedVisaType.title : topic,
+        section: aiSection,
+        categoryTitle: targetCategoryTitle,
+      },
+      {
+        onSuccess: (res) => {
+          setValue("titleEn", res.titleEn, { shouldDirty: true, shouldValidate: true });
+          setValue("titleMm", res.titleMm, { shouldDirty: true });
+          setValue("titleTh", res.titleTh, { shouldDirty: true });
+          setValue("subtitleEn", res.subtitleEn, { shouldDirty: true });
+          setValue("subtitleMm", res.subtitleMm, { shouldDirty: true });
+          setValue("subtitleTh", res.subtitleTh, { shouldDirty: true });
+          setValue("descriptionEn", res.descriptionEn, { shouldDirty: true });
+          setValue("descriptionMm", res.descriptionMm, { shouldDirty: true });
+          setValue("descriptionTh", res.descriptionTh, { shouldDirty: true });
+          setValue("linkUrl", res.linkUrl, { shouldDirty: true });
+          setValue("iconUrl", res.iconUrl, { shouldDirty: true });
+          setValue("bannerUrl", res.bannerUrl, { shouldDirty: true });
+          setIconFile(null);
+          setIconDataUrl(null);
+          setBannerFile(null);
+          setBannerDataUrl(null);
+
+          if (!selectedCategory || selectedCategory.section !== aiSection) {
+            const matchingCat =
+              categories.find(
+                (c) =>
+                  c.section === aiSection &&
+                  targetCategoryTitle &&
+                  c.title.toLowerCase() === targetCategoryTitle.toLowerCase(),
+              ) ?? categories.find((c) => c.section === aiSection);
+            if (matchingCat) {
+              setValue("visaCategoryId", matchingCat.id, {
+                shouldDirty: true,
+                shouldValidate: true,
+              });
+            }
+          }
+        },
+      },
+    );
+  };
 
   const handleFileChange = (
     e: React.ChangeEvent<HTMLInputElement>,
@@ -118,10 +208,10 @@ export default function CreateVisa() {
     reader.onloadend = () => {
       if (type === "icon") {
         setIconFile(file);
-        setIconPreview(reader.result as string);
+        setIconDataUrl(reader.result as string);
       } else {
         setBannerFile(file);
-        setBannerPreview(reader.result as string);
+        setBannerDataUrl(reader.result as string);
       }
     };
     reader.readAsDataURL(file);
@@ -165,6 +255,96 @@ export default function CreateVisa() {
           </CardDescription>
         </CardHeader>
         <CardContent>
+          <div className="mb-6 rounded-lg border bg-muted/30 p-4 space-y-3">
+            <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex items-center gap-2 font-medium text-sm">
+                <Sparkles className="h-4 w-4 text-primary" />
+                <span>Gemini AI Auto-Fill (EN / MM / TH)</span>
+              </div>
+              <span className="text-xs text-muted-foreground">
+                {aiSection === "VISA_TYPES"
+                  ? "Select a specific Thailand visa type"
+                  : "Enter any visa-related service topic"}
+              </span>
+            </div>
+
+            <div className="grid gap-3 md:grid-cols-12">
+              <div className="md:col-span-4">
+                <Select
+                  value={aiSection}
+                  onValueChange={(v) => handleAiSectionChange(v as VisaSection)}
+                >
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="VISA_TYPES">Visa Types (Specific)</SelectItem>
+                    <SelectItem value="IMMIGRATION_SERVICES">
+                      Immigration Services (Any Topic)
+                    </SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="md:col-span-5">
+                {aiSection === "VISA_TYPES" ? (
+                  <Select value={aiTopic} onValueChange={setAiTopicOverride}>
+                    <SelectTrigger>
+                      <SelectValue placeholder="Choose Thailand visa type..." />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {(aiOptions?.visaTypes ?? []).map((vt) => (
+                        <SelectItem key={vt.slug} value={vt.title}>
+                          {vt.code} — {vt.title}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                ) : (
+                  <Input
+                    value={aiTopic}
+                    onChange={(e) => setAiTopicOverride(e.target.value)}
+                    placeholder="e.g. Condo TM.30 Assistance, 90-Day Report..."
+                  />
+                )}
+              </div>
+
+              <div className="md:col-span-3">
+                <Button
+                  type="button"
+                  className="w-full"
+                  onClick={handleGenerateAi}
+                  disabled={isGeneratingAi || !aiTopic.trim()}
+                >
+                  {isGeneratingAi ? (
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  ) : (
+                    <Sparkles className="mr-2 h-4 w-4" />
+                  )}
+                  Generate AI
+                </Button>
+              </div>
+            </div>
+
+            {aiSection === "IMMIGRATION_SERVICES" &&
+              (aiOptions?.serviceSuggestions?.length ?? 0) > 0 && (
+                <div className="flex flex-wrap gap-1.5 pt-1">
+                  {aiOptions?.serviceSuggestions.map((suggestion) => (
+                    <Button
+                      key={suggestion}
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="h-7 text-xs"
+                      onClick={() => setAiTopicOverride(suggestion)}
+                    >
+                      {suggestion}
+                    </Button>
+                  ))}
+                </div>
+              )}
+          </div>
+
           <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
             <div className="space-y-2">
               <Label>Category *</Label>
@@ -179,7 +359,10 @@ export default function CreateVisa() {
                         : "categories-loading"
                     }
                     value={field.value ? String(field.value) : ""}
-                    onValueChange={(v) => field.onChange(Number(v))}
+                    onValueChange={(v) => {
+                      field.onChange(Number(v));
+                      setAiSectionOverride(null);
+                    }}
                   >
                     <SelectTrigger>
                       <SelectValue placeholder="Select a category" />
@@ -278,7 +461,8 @@ export default function CreateVisa() {
                       className="absolute right-1 top-1 h-6 w-6"
                       onClick={() => {
                         setIconFile(null);
-                        setIconPreview(null);
+                        setIconDataUrl(null);
+                        setValue("iconUrl", "", { shouldDirty: true });
                       }}
                     >
                       <X className="h-3 w-3" />
@@ -296,6 +480,11 @@ export default function CreateVisa() {
                     />
                   </label>
                 )}
+                {!iconFile && iconPreview?.includes("picsum.photos") && (
+                  <p className="text-xs text-muted-foreground">
+                    Sample image URL attached — you can upload a real image anytime.
+                  </p>
+                )}
               </div>
               <div className="space-y-2">
                 <Label>Banner image</Label>
@@ -309,7 +498,8 @@ export default function CreateVisa() {
                       className="absolute right-1 top-1 h-6 w-6"
                       onClick={() => {
                         setBannerFile(null);
-                        setBannerPreview(null);
+                        setBannerDataUrl(null);
+                        setValue("bannerUrl", "", { shouldDirty: true });
                       }}
                     >
                       <X className="h-3 w-3" />
@@ -326,6 +516,11 @@ export default function CreateVisa() {
                       onChange={(e) => handleFileChange(e, "banner")}
                     />
                   </label>
+                )}
+                {!bannerFile && bannerPreview?.includes("picsum.photos") && (
+                  <p className="text-xs text-muted-foreground">
+                    Sample banner URL attached — you can upload a real image anytime.
+                  </p>
                 )}
               </div>
             </div>

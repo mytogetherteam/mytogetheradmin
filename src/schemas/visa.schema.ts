@@ -21,6 +21,8 @@ export const visaFormSchema = z.object({
   descriptionEn: z.string().trim().optional(),
   descriptionMm: z.string().trim().optional(),
   descriptionTh: z.string().trim().optional(),
+  iconUrl: optionalUrl,
+  bannerUrl: optionalUrl,
   linkUrl: optionalUrl,
   displayOrder: z.preprocess(
     (val) => (val === "" || val === undefined || val === null ? undefined : val),
@@ -52,6 +54,8 @@ export function buildVisaFormData(
     descriptionEn: values.descriptionEn || undefined,
     descriptionMm: values.descriptionMm || undefined,
     descriptionTh: values.descriptionTh || undefined,
+    iconUrl: !files?.icon && values.iconUrl ? values.iconUrl : undefined,
+    bannerUrl: !files?.banner && values.bannerUrl ? values.bannerUrl : undefined,
     linkUrl: values.linkUrl || undefined,
     displayOrder: values.displayOrder,
     isActive: values.isActive,
@@ -76,6 +80,8 @@ export function visaToFormValues(visa: {
   descriptionEn: string | null;
   descriptionMm: string | null;
   descriptionTh: string | null;
+  iconUrl?: string | null;
+  bannerUrl?: string | null;
   linkUrl: string | null;
   displayOrder: number;
   isActive: boolean;
@@ -91,6 +97,8 @@ export function visaToFormValues(visa: {
     descriptionEn: visa.descriptionEn ?? "",
     descriptionMm: visa.descriptionMm ?? "",
     descriptionTh: visa.descriptionTh ?? "",
+    iconUrl: visa.iconUrl ?? "",
+    bannerUrl: visa.bannerUrl ?? "",
     linkUrl: visa.linkUrl ?? "",
     displayOrder: visa.displayOrder,
     isActive: visa.isActive,

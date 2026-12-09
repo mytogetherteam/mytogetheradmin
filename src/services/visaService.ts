@@ -11,6 +11,45 @@ export interface VisaCategorySummary {
   isActive: boolean;
 }
 
+export interface VisaAiTypeOption {
+  slug: string;
+  code: string;
+  title: string;
+  categoryTitle: string;
+}
+
+export interface VisaAiOptionsResponse {
+  visaTypes: VisaAiTypeOption[];
+  serviceSuggestions: string[];
+}
+
+export interface GeneratedVisaAiResponse {
+  titleEn: string;
+  titleMm: string;
+  titleTh: string;
+  subtitleEn: string;
+  subtitleMm: string;
+  subtitleTh: string;
+  descriptionEn: string;
+  descriptionMm: string;
+  descriptionTh: string;
+  linkUrl: string;
+  iconUrl: string;
+  bannerUrl: string;
+  model: string;
+  matchedVisaType?: string;
+}
+
+export interface SeedVisaCatalogResponse {
+  categoriesCreated: number;
+  categoriesUpdated: number;
+  visasCreated: number;
+  visasUpdated: number;
+  visasSkipped: number;
+  totalCategories: number;
+  totalVisas: number;
+}
+
 export interface VisaDTO {
   id: number;
   visaCategoryId: number;
@@ -84,5 +123,31 @@ export const VisaService = {
 
   reorderVisas: async (ids: number[]): Promise<void> => {
     await apiClient.post<void>(config.endpoints.admin.visas.reorder, { ids });
+  },
+
+  getAiOptions: async (): Promise<VisaAiOptionsResponse> => {
+    return apiClient.get<VisaAiOptionsResponse>(config.endpoints.admin.visas.aiOptions);
+  },
+
+  generateVisaAi: async (payload: {
+    topic: string;
+    section?: VisaSection;
+    categoryTitle?: string;
+  }): Promise<GeneratedVisaAiResponse> => {
+    return apiClient.post<GeneratedVisaAiResponse>(
+      config.endpoints.admin.visas.aiGenerate,
+      payload,
+    );
+  },
+
+  seedThailandCatalog: async (payload?: {
+    overwrite?: boolean;
+    resetImages?: boolean;
+    useAi?: boolean;
+  }): Promise<SeedVisaCatalogResponse> => {
+    return apiClient.post<SeedVisaCatalogResponse>(
+      config.endpoints.admin.visas.seedThailand,
+      payload ?? { overwrite: true, resetImages: false },
+    );
   },
 };

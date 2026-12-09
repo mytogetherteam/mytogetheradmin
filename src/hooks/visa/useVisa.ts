@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { handleApiError } from "@/lib/error-utils";
 import { VisaService, type VisaSection } from "@/services/visaService";
 import { buildVisaFormData, type VisaFormValues } from "@/schemas/visa.schema";
+import { visaCategoryKeys } from "@/hooks/visa/useVisaCategory";
 
 export type VisasListParams = {
   page?: number;
@@ -16,7 +17,17 @@ export const visaKeys = {
   all: ["visas"] as const,
   list: (params?: VisasListParams) => [...visaKeys.all, "list", params] as const,
   detail: (id?: number) => [...visaKeys.all, "detail", id] as const,
+  aiOptions: () => [...visaKeys.all, "ai-options"] as const,
 };
+
+export function useVisaAiOptions() {
+  return useQuery({
+    queryKey: visaKeys.aiOptions(),
+    queryFn: () => VisaService.getAiOptions(),
+    staleTime: 10 * 60 * 1000,
+    retry: 1,
+  });
+}
 
 export function useVisas(params?: VisasListParams) {
   return useQuery({
@@ -134,6 +145,46 @@ export function useReorderVisasMutation() {
     },
     onError: (error) => {
       handleApiError(error, "Failed to reorder visas");
+    },
+  });
+}
+
+export function useGenerateVisaAiMutation() {
+  return useMutation({
+    mutationFn: (payload: {
+      topic: string;
+      section?: VisaSection;
+      categoryTitle?: string;
+    }) => VisaService.generateVisaAi(payload),
+    onSuccess: (data) => {
+      toast.success(
+        `Generated EN / MM / TH content with ${data.model}`,
+      );
+    },
+    onError: (error) => {
+      handleApiError(error, "Failed to generate visa information with Gemini");
+    },
+  });
+}
+
+export function useSeedThailandVisasMutation() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (payload?: {
+      overwrite?: boolean;
+      resetImages?: boolean;
+      useAi?: boolean;
+    }) => VisaService.seedThailandCatalog(payload),
+    onSuccess: (res) => {
+      toast.success(
+        `Thailand visa catalog synced: ${res.visasCreated} created, ${res.visasUpdated} updated (${res.totalCategories} categories).`,
+      );
+      void queryClient.invalidateQueries({ queryKey: visaKeys.all });
+      void queryClient.invalidateQueries({ queryKey: visaCategoryKeys.all });
+    },
+    onError: (error) => {
+      handleApiError(error, "Failed to populate Thailand visa catalog");
     },
   });
 }

@@ -17,11 +17,15 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Loader2, Plus, Search, Trash2, Pencil } from "lucide-react";
+import { Loader2, Plus, Search, Sparkles, Trash2, Pencil } from "lucide-react";
 import { TableImage } from "@/components/TableImage";
 import ConfirmDialog from "@/components/common/ConfirmDialog";
 import { useNavigate } from "react-router-dom";
-import { useDeleteVisaMutation, useVisas } from "@/hooks/visa/useVisa";
+import {
+  useDeleteVisaMutation,
+  useSeedThailandVisasMutation,
+  useVisas,
+} from "@/hooks/visa/useVisa";
 import { SECTION_LABELS, type VisaSection } from "@/schemas/visa.schema";
 
 export default function ManageVisas() {
@@ -31,6 +35,7 @@ export default function ManageVisas() {
   const [sectionFilter, setSectionFilter] = useState<VisaSection | "ALL">("ALL");
   const isFirstSearchDebounce = useRef(true);
 
+  const [seedDialogOpen, setSeedDialogOpen] = useState(false);
   const [deleteDialog, setDeleteDialog] = useState<{ open: boolean; id: number; name: string }>({
     open: false,
     id: 0,
@@ -52,6 +57,7 @@ export default function ManageVisas() {
   });
 
   const { mutate: deleteVisa, isPending: deleting } = useDeleteVisaMutation();
+  const { mutate: seedThailandVisas, isPending: seeding } = useSeedThailandVisasMutation();
 
   const visas = useMemo(() => {
     const list = data?.content ?? [];
@@ -72,6 +78,15 @@ export default function ManageVisas() {
     });
   };
 
+  const handleSeedConfirm = () => {
+    seedThailandVisas(
+      { overwrite: true, resetImages: false },
+      {
+        onSuccess: () => setSeedDialogOpen(false),
+      },
+    );
+  };
+
   return (
     <div className="container mx-auto py-10 max-w-7xl">
       <Card>
@@ -83,10 +98,24 @@ export default function ManageVisas() {
                 Thailand visa types and immigration services shown in the mobile app.
               </CardDescription>
             </div>
-            <Button onClick={() => navigate("/visa/create")}>
-              <Plus className="mr-2 h-4 w-4" />
-              Create Visa
-            </Button>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                variant="outline"
+                onClick={() => setSeedDialogOpen(true)}
+                disabled={seeding}
+              >
+                {seeding ? (
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                ) : (
+                  <Sparkles className="mr-2 h-4 w-4" />
+                )}
+                Fill Thailand Visas
+              </Button>
+              <Button onClick={() => navigate("/visa/create")}>
+                <Plus className="mr-2 h-4 w-4" />
+                Create Visa
+              </Button>
+            </div>
           </div>
           <div className="flex flex-col gap-3 pt-4 md:flex-row">
             <div className="relative flex-1">
@@ -220,6 +249,15 @@ export default function ManageVisas() {
         description={`Are you sure you want to delete "${deleteDialog.name}"? This cannot be undone.`}
         onConfirm={handleDeleteConfirm}
         loading={deleting}
+      />
+
+      <ConfirmDialog
+        open={seedDialogOpen}
+        onOpenChange={setSeedDialogOpen}
+        title="Fill Thailand Visa Catalog"
+        description="Populate all 6 categories and 26 Thailand visa types & immigration services in English, Myanmar, and Thai with sample images. Existing custom icon/banner images will be preserved."
+        onConfirm={handleSeedConfirm}
+        loading={seeding}
       />
     </div>
   );

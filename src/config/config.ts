@@ -151,6 +151,9 @@ export const config = {
         base: '/api/admin/visa',
         detail: (id: number) => `/api/admin/visa/${id}`,
         reorder: '/api/admin/visa/reorder',
+        aiOptions: '/api/admin/visa/ai-options',
+        aiGenerate: '/api/admin/visa/ai-generate',
+        seedThailand: '/api/admin/visa/seed-thailand',
       },
       visaCategories: {
         base: '/api/admin/visa/category',
