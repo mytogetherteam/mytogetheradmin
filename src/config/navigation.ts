@@ -245,6 +245,7 @@ export const navigationConfig: NavGroup[] = [
                 items: [
                     { title: "Posts & Feed", url: "/social-media/posts", icon: Share2 },
                     { title: "Create Post", url: "/social-media/posts/create", icon: Plus },
+                    { title: "Story Posts", url: "/social-media/stories", icon: ImageIcon, roles: AdminRole.ADMIN },
                     { title: "Reactions", url: "/social-media/reactions", icon: Smile, roles: AdminRole.ADMIN }
                 ]
             },

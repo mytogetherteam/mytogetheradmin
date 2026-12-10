@@ -303,6 +303,7 @@ function App() {
 
               {/* SUPER ADMIN Routes */}
               <Route element={<ProtectedRoute requiredRole={AdminRole.ADMIN}><Outlet /></ProtectedRoute>}>
+                <Route path="/social-media/stories" element={<ShopMyDaysPage />} />
                 <Route path="/social-media/reactions" element={<SocialReactionsPage />} />
                 <Route path="/shops/free-delivery" element={<FreeDeliveryManagement />} />
                 <Route path="/orders/delivery-range" element={<DeliveryRangeManagement />} />

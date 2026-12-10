@@ -17,11 +17,33 @@ export interface AdminMyDayPage {
   pageSize: number;
 }
 
+export interface CreateAdminMyDayResponse {
+  items: AdminMyDay[];
+  count: number;
+}
+
 class MyDaysService {
-  list(page: number, size = 24): Promise<AdminMyDayPage> {
+  list(page: number, size = 24, shopId?: number): Promise<AdminMyDayPage> {
     return apiClient.get<AdminMyDayPage>(config.endpoints.admin.mydays.list, {
-      params: { page, size },
+      params: { page, size, shopId },
     });
+  }
+
+  create(
+    shopId: number,
+    photos: File[],
+    durationHours = 24,
+  ): Promise<CreateAdminMyDayResponse> {
+    const formData = new FormData();
+    formData.append("shopId", String(shopId));
+    formData.append("durationHours", String(durationHours));
+    for (const file of photos) {
+      formData.append("photos", file);
+    }
+    return apiClient.post<CreateAdminMyDayResponse>(
+      config.endpoints.admin.mydays.list,
+      formData,
+    );
   }
 
   remove(id: number): Promise<null> {
