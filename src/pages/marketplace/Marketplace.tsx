@@ -28,6 +28,11 @@ import {
 import { Eye, Heart, MessageSquare, Search, Store, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { handleApiError } from "@/lib/error-utils";
+import { resolveMediaUrl } from "@/lib/resolveMediaUrl";
+
+function photoSrc(url?: string | null) {
+  return resolveMediaUrl(url);
+}
 
 function priceLabel(price?: number) {
   if (price == null || !Number.isFinite(price) || price <= 0) return "—";
@@ -169,9 +174,9 @@ export default function Marketplace() {
                     onClick={() => setSelected(post)}
                   >
                     <TableCell>
-                      {post.photos?.[0] ? (
+                      {photoSrc(post.photos?.[0]) ? (
                         <img
-                          src={post.photos[0]}
+                          src={photoSrc(post.photos?.[0])}
                           alt=""
                           className="h-12 w-12 rounded-md bg-muted object-cover"
                         />
@@ -261,16 +266,20 @@ export default function Marketplace() {
                 </div>
                 {selected.photos && selected.photos.length > 0 ? (
                   <div className="grid grid-cols-2 gap-3">
-                    {selected.photos.map((url, index) => (
+                    {selected.photos.map((url, index) => {
+                      const src = photoSrc(url);
+                      if (!src) return null;
+                      return (
                       <button
                         key={`${url}-${index}`}
                         type="button"
                         className="overflow-hidden rounded-lg border bg-muted"
-                        onClick={() => setPreviewImage(url)}
+                        onClick={() => setPreviewImage(src)}
                       >
-                        <img src={url} alt="" className="h-48 w-full object-contain" />
+                        <img src={src} alt="" className="h-48 w-full object-contain" />
                       </button>
-                    ))}
+                      );
+                    })}
                   </div>
                 ) : null}
                 <p className="whitespace-pre-wrap text-sm leading-relaxed">{selected.description}</p>

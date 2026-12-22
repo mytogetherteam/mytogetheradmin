@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { handleApiError } from "@/lib/error-utils";
+import { resolveMediaUrl } from "@/lib/resolveMediaUrl";
 import { DataTablePagination } from "@/components/DataTablePagination";
 import { SortableTableHead } from "@/components/SortableTableHead";
 import { SortConfig, toggleSort, sortData } from "@/lib/sort-utils";
@@ -427,14 +428,17 @@ export default function LostFound() {
                                     </h4>
                                     {selectedCase.photos && selectedCase.photos.length > 0 ? (
                                         <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                                            {selectedCase.photos.map((url, idx) => (
+                                            {selectedCase.photos.map((url, idx) => {
+                                                const src = resolveMediaUrl(url);
+                                                if (!src) return null;
+                                                return (
                                                 <div
                                                     key={idx}
                                                     className="relative group rounded-lg overflow-hidden border bg-muted/40 aspect-square cursor-pointer shadow-sm hover:shadow transition-shadow"
-                                                    onClick={() => setPreviewImage(url)}
+                                                    onClick={() => setPreviewImage(src)}
                                                 >
                                                     <img
-                                                        src={url}
+                                                        src={src}
                                                         alt={`Photo ${idx + 1}`}
                                                         className="w-full h-full object-cover transition-transform group-hover:scale-105"
                                                     />
@@ -442,7 +446,8 @@ export default function LostFound() {
                                                         Click to view
                                                     </div>
                                                 </div>
-                                            ))}
+                                                );
+                                            })}
                                         </div>
                                     ) : (
                                         <div className="flex items-center gap-2 p-4 rounded-lg bg-muted/30 border border-dashed text-xs text-muted-foreground">
