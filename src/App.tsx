@@ -132,6 +132,7 @@ const AuditLogs = lazy(() => import("@/pages/system/AuditLogs"));
 const OrderTimeoutManagement = lazy(() => import("@/pages/system/OrderTimeoutManagement"));
 const FreeDeliveryManagement = lazy(() => import("@/pages/system/FreeDeliveryManagement"));
 const DeliveryRangeManagement = lazy(() => import("@/pages/system/DeliveryRangeManagement"));
+const PlatformFeesTipsManagement = lazy(() => import("@/pages/system/PlatformFeesTipsManagement"));
 const TelegramRestaurants = lazy(() => import("@/pages/system/TelegramRestaurants"));
 const JobPostsPage = lazy(() => import("@/pages/moderation/JobPostsPage"));
 const ShopMyDaysPage = lazy(() => import("@/pages/moderation/ShopMyDaysPage"));
@@ -147,6 +148,7 @@ const DatabaseBackup = lazy(() => import("@/pages/system/DatabaseBackup"));
 // Payment
 const PaymentMethods = lazy(() => import("@/pages/payment-methods/PaymentMethods"));
 const PaymentMethodForm = lazy(() => import("@/pages/payment-methods/PaymentMethodForm"));
+const BankBridgeMonitorPage = lazy(() => import("@/pages/payment/BankBridgeMonitorPage"));
 const ManageShopPaymentTypes = lazy(() => import("@/pages/shop-payment-types/ManageShopPaymentTypes"));
 const CreateShopPaymentType = lazy(() => import("@/pages/shop-payment-types/CreateShopPaymentType"));
 
@@ -307,6 +309,7 @@ function App() {
                 <Route path="/social-media/reactions" element={<SocialReactionsPage />} />
                 <Route path="/shops/free-delivery" element={<FreeDeliveryManagement />} />
                 <Route path="/orders/delivery-range" element={<DeliveryRangeManagement />} />
+                <Route path="/system/fees-tips" element={<PlatformFeesTipsManagement />} />
                 <Route path="/moderation/jobs" element={<JobPostsPage />} />
                 <Route path="/moderation/mydays" element={<ShopMyDaysPage />} />
                 <Route path="/system/telegram" element={<TelegramRestaurants />} />
@@ -317,6 +320,7 @@ function App() {
                 <Route path="/payment/methods" element={<PaymentMethods />} />
                 <Route path="/payment/methods/create" element={<PaymentMethodForm />} />
                 <Route path="/payment/methods/edit/:id" element={<PaymentMethodForm />} />
+                <Route path="/payment/bank-bridge" element={<BankBridgeMonitorPage />} />
                 <Route path="/shop-payment-types/manage" element={<ManageShopPaymentTypes />} />
                 <Route path="/shop-payment-types/create" element={<CreateShopPaymentType />} />
                 <Route path="/shop-payment-types/edit/:shopId/:id" element={<CreateShopPaymentType />} />

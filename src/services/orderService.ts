@@ -79,6 +79,10 @@ export interface Order {
   shopLongitude?: number | null;
   lalamoveOrderId?: string | null;
   lalamoveStatus?: string | null;
+  lalamoveDispatchLocked?: boolean;
+  unpaidPenaltyStrikes?: number;
+  maxUnpaidPenaltyStrikes?: number;
+  unpaidPenaltyTotalThb?: number;
   paymentChannel?: string | null;
   userId?: number | null;
   userFullName?: string | null;
@@ -164,6 +168,21 @@ export interface OrderHealthData {
 }
 
 /** Body for the SuperAdmin status-override endpoint (subset of the backend DTO). */
+export interface DispatchLalamovePayload {
+  bypassPolicyLock?: boolean;
+  preserveStatus?: boolean;
+}
+
+export interface DispatchLalamoveResult {
+  success: boolean;
+  provider: string;
+  trackingUrl?: string;
+  scheduledMode?: 'LALAMOVE_NATIVE' | 'QUEUED_AUTO_DISPATCH';
+  scheduledDispatchAt?: string;
+  adminOverride?: boolean;
+  message?: string;
+}
+
 export interface UpdateOrderStatusPayload {
   status: OrderStatus;
   cancelReason?: string;
@@ -330,6 +349,34 @@ class OrderService {
    */
   async updateOrderStatus(id: string, payload: UpdateOrderStatusPayload): Promise<Order> {
     return apiClient.patch<Order>(config.endpoints.admin.orders.status(id), payload);
+  }
+
+  /**
+   * SuperAdmin emergency Lalamove dispatch / re-dispatch
+   * (POST /api/admin/orders/:id/dispatch-lalamove).
+   */
+  async dispatchLalamove(
+    id: string,
+    payload: DispatchLalamovePayload = { bypassPolicyLock: true },
+  ): Promise<DispatchLalamoveResult> {
+    return apiClient.post<DispatchLalamoveResult>(
+      config.endpoints.admin.orders.dispatchLalamove(id),
+      payload,
+    );
+  }
+
+  /**
+   * SuperAdmin 1-click manual payment approval for a COMPANY_SLIP order
+   * (POST /api/admin/orders/:id/approve-company-payment).
+   */
+  async approveCompanyPayment(
+    id: string,
+    note?: string,
+  ): Promise<{ success: boolean; message: string; data: Order }> {
+    return apiClient.post<{ success: boolean; message: string; data: Order }>(
+      `/api/admin/orders/${id}/approve-company-payment`,
+      note ? { note } : {},
+    );
   }
 
   /**

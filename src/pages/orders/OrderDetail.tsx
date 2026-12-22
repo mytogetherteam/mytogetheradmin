@@ -118,7 +118,7 @@ export default function OrderDetail() {
                     {isSuperAdmin && <OrderStatusActionCard order={order} />}
                     <CustomerCard order={order} />
                     <DeliveryInfoCard order={order} />
-                    <DeliveryManCard order={order} />
+                    <DeliveryManCard order={order} canAdminDispatch={isSuperAdmin} />
                     <OrderTimelineCard order={order} history={history} />
                 </div>
             </div>

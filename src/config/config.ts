@@ -238,6 +238,7 @@ export const config = {
         health: '/api/admin/orders/health',
         history: (id: string) => `/api/admin/orders/${id}/history`,
         status: (id: string) => `/api/admin/orders/${id}/status`,
+        dispatchLalamove: (id: string) => `/api/admin/orders/${id}/dispatch-lalamove`,
         chat: (id: string | number) => `/api/admin/orders/${id}/chat`,
         chatMessages: (id: string | number) => `/api/admin/orders/${id}/chat/messages`,
       },
@@ -385,6 +386,7 @@ export const config = {
           config: '/api/admin/free-delivery/config',
         },
         deliveryRange: '/api/admin/delivery-range',
+        platformFeesTips: '/api/admin/platform-fees-tips',
         nearbyRadius: '/api/admin/nearby-radius',
         configs: {
           base: '/api/admin/configs',

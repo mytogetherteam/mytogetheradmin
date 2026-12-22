@@ -1,5 +1,5 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { orderService, ActiveOrderFilters, UpdateOrderStatusPayload, SendChatMessagePayload } from '@/services/orderService';
+import { orderService, ActiveOrderFilters, UpdateOrderStatusPayload, DispatchLalamovePayload, SendChatMessagePayload } from '@/services/orderService';
 import { driverService, CreateDriverPayload } from '@/services/driverService';
 import { toast } from 'sonner';
 import { handleApiError } from '@/lib/error-utils';
@@ -67,6 +67,41 @@ export function useUpdateOrderStatusMutation(id: string) {
       void queryClient.invalidateQueries({ queryKey: orderKeys.active() });
     },
     onError: (error) => handleApiError(error, 'Failed to update order status'),
+  });
+}
+
+/** SuperAdmin 1-click manual payment confirmation for COMPANY_SLIP orders. */
+export function useApproveCompanyPaymentMutation(id: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (note?: string) => orderService.approveCompanyPayment(id, note),
+    onSuccess: () => {
+      toast.success('Payment manually confirmed! Order moved to Preparing.');
+      void queryClient.invalidateQueries({ queryKey: orderKeys.detail(id) });
+      void queryClient.invalidateQueries({ queryKey: orderKeys.history(id) });
+      void queryClient.invalidateQueries({ queryKey: orderKeys.active() });
+    },
+    onError: (error) => handleApiError(error, 'Failed to manually confirm payment'),
+  });
+}
+
+/** SuperAdmin emergency Lalamove dispatch / re-dispatch; refreshes detail/history/board on success. */
+export function useDispatchLalamoveMutation(id: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: DispatchLalamovePayload = { bypassPolicyLock: true }) =>
+      orderService.dispatchLalamove(id, payload),
+    onSuccess: (res) => {
+      toast.success(
+        res?.adminOverride
+          ? 'Lalamove rider requested (Admin Penalty Lock Override)'
+          : 'Lalamove rider requested successfully',
+      );
+      void queryClient.invalidateQueries({ queryKey: orderKeys.detail(id) });
+      void queryClient.invalidateQueries({ queryKey: orderKeys.history(id) });
+      void queryClient.invalidateQueries({ queryKey: orderKeys.active() });
+    },
+    onError: (error) => handleApiError(error, 'Failed to dispatch Lalamove rider'),
   });
 }
 

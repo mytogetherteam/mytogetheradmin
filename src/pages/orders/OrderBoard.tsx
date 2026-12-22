@@ -326,9 +326,16 @@ export default function OrderBoard() {
                                         </div>
                                     </TableCell>
                                     <TableCell>
-                                        <span className={`text-xs px-2 py-1 rounded-full border font-medium ${STATUS_COLORS[order.status] || "bg-gray-100 text-gray-800 border-gray-200"}`}>
-                                            {order.status}
-                                        </span>
+                                        <div className="flex flex-col items-start gap-1">
+                                            <span className={`text-xs px-2 py-1 rounded-full border font-medium ${STATUS_COLORS[order.status] || "bg-gray-100 text-gray-800 border-gray-200"}`}>
+                                                {order.status}
+                                            </span>
+                                            {order.lalamoveStatus && ["CANCELED", "CANCELLED", "DRIVER_CANCELLED", "EXPIRED", "REJECTED"].includes(order.lalamoveStatus.toUpperCase()) && (
+                                                <span className="text-[10px] px-1.5 py-0.5 rounded border border-red-300 bg-red-50 text-red-700 font-semibold">
+                                                    Lalamove {order.lalamoveStatus}
+                                                </span>
+                                            )}
+                                        </div>
                                     </TableCell>
                                     <TableCell className="text-sm text-muted-foreground">
                                         {order.itemCount ?? "—"}

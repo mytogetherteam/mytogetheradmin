@@ -28,6 +28,7 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
 import { handleApiError } from "@/lib/error-utils";
+import { RainModeCard } from "@/components/delivery/RainModeCard";
 import {
   deliveryRangeService,
   DeliveryRangeDTO,
@@ -255,6 +256,9 @@ export default function DeliveryRangeManagement() {
           Refresh
         </Button>
       </div>
+
+      {/* RAIN MODE & WATCHDOG: 1-Click Rain Protection */}
+      <RainModeCard />
 
       {/* CARD 1: Customer App Distance Limits & Surge Buffer */}
       <Card>

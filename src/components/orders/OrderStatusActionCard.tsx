@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useForm, useWatch, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
@@ -11,8 +11,11 @@ import { Textarea } from "@/components/ui/textarea";
 import {
     Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
-import { ShieldCheck } from "lucide-react";
-import { useUpdateOrderStatusMutation } from "@/hooks/orders/useOrders";
+import { CheckCircle2, ShieldCheck } from "lucide-react";
+import {
+    useApproveCompanyPaymentMutation,
+    useUpdateOrderStatusMutation,
+} from "@/hooks/orders/useOrders";
 import {
     orderStatusActionSchema,
     orderStatusActionDefaults,
@@ -27,6 +30,8 @@ interface Props {
 /** SuperAdmin order status-change form (validated with zod / react-hook-form). */
 export function OrderStatusActionCard({ order }: Props) {
     const updateStatus = useUpdateOrderStatusMutation(String(order.id));
+    const approveCompanyPayment = useApproveCompanyPaymentMutation(String(order.id));
+    const [manualNote, setManualNote] = useState("");
 
     const {
         control,
@@ -49,6 +54,12 @@ export function OrderStatusActionCard({ order }: Props) {
         String(order.estimatedDeliveryFeeLabel ?? "").toUpperCase() === "FREE";
     const isVerifiedShop = Boolean(order.isVerified || order.isVerifiedShop);
     const isCodOrder = String(order.paymentChannel ?? "").toUpperCase() === "COD";
+    const isCompanySlip = String(order.paymentChannel ?? "").toUpperCase() === "COMPANY_SLIP";
+    const canManualConfirmCompanyPayment =
+        isCompanySlip &&
+        ["PENDING", "PAYMENT_SLIP_REQUESTED", "AWAITING_APPROVAL", "REVISED"].includes(
+            String(order.status).toUpperCase(),
+        );
     const allowedStatuses = ORDER_STATUSES.filter((s) => {
         if (s === order.status) return false;
         if (
@@ -120,7 +131,40 @@ export function OrderStatusActionCard({ order }: Props) {
                     SuperAdmin Action
                 </CardTitle>
             </CardHeader>
-            <CardContent>
+            <CardContent className="space-y-4">
+                {canManualConfirmCompanyPayment && (
+                    <div className="rounded-lg border border-emerald-500/40 bg-emerald-500/10 p-3 space-y-2.5">
+                        <div className="flex items-center gap-2 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
+                            <CheckCircle2 className="h-4 w-4 shrink-0" />
+                            <span>MyTogether Dynamic QR Payment — Manual Confirm Override</span>
+                        </div>
+                        <p className="text-[11px] text-muted-foreground">
+                            Use this after checking K SHOP / K BIZ if the bridge phone was offline or EasySlip fell back to manual review. Moves order directly to <strong>COOKING</strong> with audit log.
+                        </p>
+                        <Input
+                            value={manualNote}
+                            onChange={(e) => setManualNote(e.target.value)}
+                            placeholder="Optional note (e.g. Verified in K SHOP 149.73 THB)"
+                            className="h-8 text-xs bg-background"
+                        />
+                        <Button
+                            type="button"
+                            size="sm"
+                            className="w-full bg-emerald-600 hover:bg-emerald-700 text-white"
+                            disabled={approveCompanyPayment.isPending}
+                            onClick={() =>
+                                approveCompanyPayment.mutate(manualNote.trim() || undefined, {
+                                    onSuccess: () => setManualNote(""),
+                                })
+                            }
+                        >
+                            {approveCompanyPayment.isPending
+                                ? "Confirming payment..."
+                                : `Manual Confirm Paid (฿${Number(order.totalAmount || 0).toFixed(2)})`}
+                        </Button>
+                    </div>
+                )}
+
                 <form onSubmit={handleSubmit(onSubmit)} className="space-y-3">
                     <p className="text-xs text-muted-foreground">
                         Override the order status. Runs the same rules as the shop — driver

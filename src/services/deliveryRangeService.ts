@@ -58,6 +58,49 @@ export interface DeliveryPolicyBundleDTO {
   penalties: ShopDeliveryPenaltyDTO[];
 }
 
+export interface RainModeConfigDTO {
+  enabled: boolean;
+  rainSurgeThb: number;
+  rainMaxDeliveryKm: number;
+  extraEtaMinutes: number;
+  autoWeatherCheckEnabled: boolean;
+  weatherLat: number;
+  weatherLon: number;
+  rainAlertThresholdMm: number;
+  stuckOrderAlertCount: number;
+  noticeEn: string;
+  noticeMm: string;
+  noticeTh: string;
+  updatedAt?: string;
+}
+
+export interface LiveWeatherSnapshotDTO {
+  precipitationMm: number;
+  rainMm: number;
+  weatherCode: number;
+  isRaining: boolean;
+  label: string;
+  checkedAt: string | null;
+}
+
+export interface StuckOrderSnapshotDTO {
+  orderId: number;
+  orderRef: string;
+  shopId: number | null;
+  shopName: string;
+  shopPhone: string | null;
+  itemPrice: number;
+  lalamoveOrderId: string | null;
+  waitMinutes: number;
+}
+
+export interface RainModeAdminStatusDTO {
+  config: RainModeConfigDTO;
+  weather: LiveWeatherSnapshotDTO;
+  stuckOrders: StuckOrderSnapshotDTO[];
+  stuckOver4mCount: number;
+}
+
 class DeliveryRangeService {
   async get(): Promise<DeliveryRangeDTO> {
     return apiClient.get<DeliveryRangeDTO>(config.endpoints.admin.system.deliveryRange);
@@ -82,6 +125,21 @@ class DeliveryRangeService {
     return apiClient.put<ShopDeliveryPenaltyDTO>(
       `${config.endpoints.admin.system.deliveryRange}/penalties/${penaltyId}/resolve`,
       payload,
+    );
+  }
+
+  async getRainMode(): Promise<RainModeAdminStatusDTO> {
+    return apiClient.get<RainModeAdminStatusDTO>(`${config.endpoints.admin.system.deliveryRange}/rain-mode`);
+  }
+
+  async updateRainMode(payload: Partial<RainModeConfigDTO>): Promise<RainModeConfigDTO> {
+    return apiClient.put<RainModeConfigDTO>(`${config.endpoints.admin.system.deliveryRange}/rain-mode`, payload);
+  }
+
+  async checkRainNow(): Promise<RainModeAdminStatusDTO> {
+    return apiClient.post<RainModeAdminStatusDTO>(
+      `${config.endpoints.admin.system.deliveryRange}/rain-mode/check-now`,
+      {},
     );
   }
 }
