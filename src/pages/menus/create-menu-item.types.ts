@@ -109,6 +109,9 @@ export interface VariantGroupResponse {
   name_th?: string;
   displayOrder?: number;
   display_order?: number;
+  /** How many variants a customer may pick. `null` = 1. */
+  maxSelection?: number | null;
+  max_selection?: number | null;
 }
 
 export interface VariantResponse {
@@ -139,6 +142,11 @@ export interface VariantGroupRow {
   nameMm: string;
   nameTh: string;
   displayOrder: number;
+  /**
+   * How many variants a customer may pick from this group.
+   * `null`/`undefined` means pick one.
+   */
+  maxSelection?: number | null;
   isDeleted?: boolean;
   /** When true with isDeleted, only the group name is removed; variants are kept ungrouped. */
   unlinkVariantsOnly?: boolean;

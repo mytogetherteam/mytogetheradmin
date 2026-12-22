@@ -53,6 +53,7 @@ function createEmptyNamedGroup(displayOrder: number): VariantGroupRow {
     nameMm: "",
     nameTh: "",
     displayOrder,
+    maxSelection: null,
     isUngrouped: false,
     variants: [createEmptyVariant(1)],
   };
@@ -439,6 +440,39 @@ export function VariantGroupsCard({
                             >
                               <Trash2 className="h-4 w-4" />
                             </Button>
+                            <div className="flex w-full items-center gap-2">
+                              <Label
+                                htmlFor={`variant-max-${group._key}`}
+                                className="text-xs text-muted-foreground whitespace-nowrap"
+                              >
+                                Customers can choose up to
+                              </Label>
+                              <Input
+                                id={`variant-max-${group._key}`}
+                                type="text"
+                                inputMode="numeric"
+                                className="w-20"
+                                placeholder="1"
+                                value={
+                                  group.maxSelection === undefined || group.maxSelection === null
+                                    ? ""
+                                    : group.maxSelection
+                                }
+                                onChange={(e) => {
+                                  const val = e.target.value;
+                                  if (val === "" || /^\d+$/.test(val)) {
+                                    const parsed = val === "" ? null : parseInt(val, 10);
+                                    updateGroup(groupIndex, {
+                                      maxSelection:
+                                        parsed == null ? null : Math.min(parsed, 51),
+                                    });
+                                  }
+                                }}
+                              />
+                              <span className="text-xs text-muted-foreground">
+                                variant(s) — leave empty to pick one. Max 51.
+                              </span>
+                            </div>
                           </div>
                         ) : (
                           <div className="flex flex-wrap items-center justify-between gap-2">

@@ -199,12 +199,14 @@ function mapVariantRow(v: VariantResponse): VariantRow {
 
 function mapVariantGroupMeta(
   group?: VariantGroupResponse,
-): Pick<VariantGroupRow, "nameEn" | "nameMm" | "nameTh" | "displayOrder"> {
+): Pick<VariantGroupRow, "nameEn" | "nameMm" | "nameTh" | "displayOrder" | "maxSelection"> {
+  const maxSelection = group?.maxSelection ?? group?.max_selection ?? null;
   return {
     nameEn: group?.nameEn || group?.name_en || "",
     nameMm: group?.nameMm || group?.name_mm || "",
     nameTh: group?.nameTh || group?.name_th || "",
     displayOrder: group?.displayOrder ?? group?.display_order ?? 1,
+    maxSelection: maxSelection != null && maxSelection > 1 ? maxSelection : null,
   };
 }
 
@@ -242,7 +244,11 @@ export function variantGroupsFromApiResponse(
           variants: [],
         });
       }
-      groupsById.get(groupId)!.variants.push(variant);
+      const existing = groupsById.get(groupId)!;
+      if (existing.maxSelection == null && embeddedGroup) {
+        existing.maxSelection = mapVariantGroupMeta(embeddedGroup).maxSelection;
+      }
+      existing.variants.push(variant);
       continue;
     }
 

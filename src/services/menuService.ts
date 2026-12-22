@@ -132,6 +132,7 @@ export interface VariantGroup {
     nameMm?: string;
     nameTh?: string;
     displayOrder?: number;
+    maxSelection?: number | null;
 }
 
 export interface Variant {

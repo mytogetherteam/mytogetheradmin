@@ -67,6 +67,30 @@ export function validateMenuItemChildPrices(snapshot: {
   return null;
 }
 
+/** Cart and checkout hold at most 51 selected variants on one dish. */
+export function validateMenuItemVariantPickCapacity(
+  variantGroups: VariantGroupRow[],
+): string | null {
+  let total = 0;
+  for (const group of variantGroups) {
+    if (group.isDeleted) continue;
+    const variantCount = group.variants.filter((variant) => !variant.isDeleted).length;
+    if (variantCount === 0) continue;
+    if (group.isUngrouped) {
+      total += 1;
+      continue;
+    }
+    const raw = group.maxSelection;
+    const limit =
+      raw != null && !Number.isNaN(raw) && raw > 1 ? Math.min(Math.floor(raw), 51) : 1;
+    total += Math.min(limit, variantCount);
+  }
+  if (total > 51) {
+    return `This dish can allow at most 51 variant picks in total, but the current groups allow ${total}`;
+  }
+  return null;
+}
+
 /** Returns an error message when original/base price is missing. */
 export function validateMenuItemOriginalPrice(originalPriceInput: string): string | null {
   if (isBlankPriceInput(originalPriceInput)) {
@@ -368,7 +392,23 @@ function buildVariantRowPayload(
     variant_group_name_th: group.nameTh || undefined,
     variant_group_id:
       snapshot.editingExistingItem && group.id ? group.id : undefined,
+    ...(group.isUngrouped
+      ? {}
+      : {
+          variantGroupMaxSelection: normalizeVariantGroupMaxSelection(group.maxSelection),
+          variant_group_max_selection: normalizeVariantGroupMaxSelection(group.maxSelection),
+        }),
   };
+}
+
+/** `null` (pick one) when empty or 1; otherwise the limit, capped at 51. */
+function normalizeVariantGroupMaxSelection(
+  value: number | null | undefined,
+): number | null {
+  if (value === null || value === undefined || Number.isNaN(value)) return null;
+  const rounded = Math.floor(value);
+  if (rounded <= 1) return null;
+  return Math.min(rounded, 51);
 }
 
 function buildVariantsPayload(snapshot: MenuItemSubmitFormSnapshot) {

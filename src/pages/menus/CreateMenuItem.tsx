@@ -25,7 +25,7 @@ import {
 } from "@/pages/menus/create-menu-item-mappers";
 import { AddonGroupsCard } from "@/pages/menus/components/AddonGroupsCard";
 import { VariantGroupsCard } from "@/pages/menus/components/VariantGroupsCard";
-import { buildAdminMenuItemDataJson, MEAL_TYPE_OPTIONS, validateMenuItemChildPrices, validateMenuItemOriginalPrice } from "@/pages/menus/create-menu-item-payload";
+import { buildAdminMenuItemDataJson, MEAL_TYPE_OPTIONS, validateMenuItemChildPrices, validateMenuItemOriginalPrice, validateMenuItemVariantPickCapacity } from "@/pages/menus/create-menu-item-payload";
 import {
     formatPercentageForInput,
     formatPriceForInput,
@@ -429,6 +429,12 @@ export default function CreateMenuItem() {
         });
         if (childPriceError) {
             toast.error(childPriceError);
+            return;
+        }
+
+        const variantCapacityError = validateMenuItemVariantPickCapacity(variantGroups);
+        if (variantCapacityError) {
+            toast.error(variantCapacityError);
             return;
         }
 
