@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Order, OrderStatus, ORDER_STATUSES } from "@/services/orderService";
+import { adminOpsService } from "@/services/adminOpsService";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import {
@@ -11,7 +12,7 @@ import {
     Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
-import { RefreshCw, ClipboardList, Wifi, WifiOff, Eye, X, CheckCircle2, XCircle, VolumeX } from "lucide-react";
+import { RefreshCw, ClipboardList, Wifi, WifiOff, Eye, X, CheckCircle2, XCircle, VolumeX, AlertTriangle, Clock, ChefHat, Bike, Truck, CreditCard } from "lucide-react";
 import { DataTablePagination } from "@/components/DataTablePagination";
 import { ShopSelect } from "@/components/ShopSelect";
 import { authService } from "@/services/authService";
@@ -23,11 +24,55 @@ import { formatRelativeTime, formatAmount } from "@/lib/helpers";
 
 const ALL = "ALL";
 
+type AttentionFilter =
+    | null
+    | "NO_RESPONSE"
+    | "COOKING_NO_RIDER"
+    | "SEARCHING_RIDER"
+    | "ON_THE_WAY_DELAYED";
+
+function minutesSince(iso?: string | null): number {
+    if (!iso) return 0;
+    const ms = Date.now() - new Date(iso).getTime();
+    return Number.isFinite(ms) ? Math.floor(ms / 60000) : 0;
+}
+
 /** Pending orders older than 15 min get a visual SLA warning. */
 function isPendingSLA(order: Order): boolean {
     if (order.status !== "PENDING" || !order.createdAt) return false;
     const elapsed = Date.now() - new Date(order.createdAt).getTime();
     return !isNaN(elapsed) && elapsed > 15 * 60 * 1000;
+}
+
+function matchesAttentionFilter(order: Order, filter: AttentionFilter): boolean {
+    if (!filter) return true;
+    if (filter === "NO_RESPONSE") {
+        return order.status === "PENDING" && minutesSince(order.createdAt) >= 5;
+    }
+    if (filter === "COOKING_NO_RIDER") {
+        const isVerified = Boolean(order.isVerified || order.isVerifiedShop);
+        const isDelivery = String(order.orderType ?? "DELIVERY").toUpperCase() !== "PICK_UP";
+        return (
+            isVerified &&
+            isDelivery &&
+            (order.status === "PAYMENT_VERIFIED" || order.status === "COOKING") &&
+            !order.lalamoveOrderId &&
+            minutesSince(order.updatedAt || order.createdAt) >= 30
+        );
+    }
+    if (filter === "SEARCHING_RIDER") {
+        return (
+            String(order.lalamoveStatus ?? "").toUpperCase() === "ASSIGNING_DRIVER" &&
+            minutesSince(order.updatedAt || order.createdAt) >= 5
+        );
+    }
+    if (filter === "ON_THE_WAY_DELAYED") {
+        return (
+            order.status === "ON_THE_WAY" &&
+            minutesSince(order.updatedAt || order.createdAt) >= 50
+        );
+    }
+    return true;
 }
 
 export default function OrderBoard() {
@@ -41,10 +86,19 @@ export default function OrderBoard() {
     // ── Filters + server-side pagination ──────────────────────────────────────
     const [shopId, setShopId] = useState<number | null>(null);
     const [statusFilter, setStatusFilter] = useState<string>(ALL);
+    const [attentionFilter, setAttentionFilter] = useState<AttentionFilter>(null);
     const [currentPage, setCurrentPage] = useState(1);
     const [pageSize, setPageSize] = useState(20);
     // Bumping this remounts <ShopSelect>, resetting its internal selection on "Clear".
     const [shopSelectKey, setShopSelectKey] = useState(0);
+
+    // Live Ops "Needs Attention Now" War-Room counters
+    const { data: attentionSummary, refetch: refetchAttention } = useQuery({
+        queryKey: ["admin-live-attention-summary"],
+        queryFn: () => adminOpsService.getLiveAttentionSummary(),
+        enabled: isSuperAdmin,
+        refetchInterval: 15_000,
+    });
 
     // Force re-render every 15 seconds to keep "time ago" texts and SLA warnings 
     // perfectly real-time without relying solely on data refetches.
@@ -61,10 +115,17 @@ export default function OrderBoard() {
         size: pageSize,
     });
 
-    const orders = data?.content ?? [];
-    const totalItems = data?.totalElements ?? 0;
+    const rawOrders = data?.content ?? [];
+    const orders = useMemo(
+        () =>
+            attentionFilter
+                ? rawOrders.filter((o) => matchesAttentionFilter(o, attentionFilter))
+                : rawOrders,
+        [rawOrders, attentionFilter],
+    );
+    const totalItems = attentionFilter ? orders.length : (data?.totalElements ?? 0);
     const totalPages = Math.max(1, data?.totalPages ?? 1);
-    const showSkeleton = isFetching && orders.length === 0;
+    const showSkeleton = isFetching && rawOrders.length === 0;
 
     // ── Audio Alert for Pending Orders ─────────────────────────────────────────
     const audioRef = useRef<HTMLAudioElement | null>(null);
@@ -111,6 +172,7 @@ export default function OrderBoard() {
     // arrived during the disconnect window (reconnectDelay is 5 s).
     const handleWsReconnect = useCallback(() => {
         void queryClient.invalidateQueries({ queryKey: orderKeys.active() });
+        void queryClient.invalidateQueries({ queryKey: ["admin-live-attention-summary"] });
     }, [queryClient]);
 
     const [lastSynced, setLastSynced] = useState<Date | null>(null);
@@ -122,6 +184,7 @@ export default function OrderBoard() {
         debounceRef.current = setTimeout(() => {
             setLastSynced(new Date());
             void queryClient.invalidateQueries({ queryKey: orderKeys.active() });
+            void queryClient.invalidateQueries({ queryKey: ["admin-live-attention-summary"] });
         }, 400);
     }, [queryClient]);
 
@@ -136,17 +199,30 @@ export default function OrderBoard() {
     const resetFilters = () => {
         setShopId(null);
         setStatusFilter(ALL);
+        setAttentionFilter(null);
         setCurrentPage(1);
         setShopSelectKey((k) => k + 1);
     };
 
+    const toggleAttentionChip = (chip: Exclude<AttentionFilter, null>, mappedStatus: string) => {
+        if (attentionFilter === chip) {
+            setAttentionFilter(null);
+            setStatusFilter(ALL);
+        } else {
+            setAttentionFilter(chip);
+            setStatusFilter(mappedStatus);
+        }
+        setCurrentPage(1);
+    };
+
     // Quick-filter buttons toggle a terminal status on/off (off → back to active).
     const toggleStatus = (s: string) => {
+        setAttentionFilter(null);
         setStatusFilter((cur) => (cur === s ? ALL : s));
         setCurrentPage(1);
     };
 
-    const filtersActive = shopId !== null || statusFilter !== ALL;
+    const filtersActive = shopId !== null || statusFilter !== ALL || attentionFilter !== null;
 
     return (
         <div className="flex flex-col gap-6">
@@ -177,11 +253,96 @@ export default function OrderBoard() {
                         </p>
                     </div>
                 </div>
-                <Button variant="outline" size="sm" onClick={() => refetch()} disabled={isFetching}>
+                <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                        void refetch();
+                        if (isSuperAdmin) void refetchAttention();
+                    }}
+                    disabled={isFetching}
+                >
                     <RefreshCw className={`h-4 w-4 mr-2 ${isFetching ? "animate-spin" : ""}`} />
                     Refresh
                 </Button>
             </div>
+
+            {/* Live Ops "Needs Attention Now" War-Room Bar */}
+            {isSuperAdmin && attentionSummary && (
+                <Card className={attentionSummary.totalAttentionCount > 0 ? "border-amber-400/70 bg-amber-50/40 dark:bg-amber-950/20" : ""}>
+                    <CardContent className="py-3 px-4 flex flex-wrap items-center gap-2">
+                        <div className="flex items-center gap-1.5 mr-2 text-xs font-semibold">
+                            <AlertTriangle className={`h-4 w-4 ${attentionSummary.totalAttentionCount > 0 ? "text-amber-600" : "text-emerald-600"}`} />
+                            <span>Needs Attention Now</span>
+                        </div>
+
+                        <Button
+                            size="sm"
+                            variant={attentionFilter === "NO_RESPONSE" ? "destructive" : "outline"}
+                            className={`h-8 text-xs ${attentionSummary.shopNoResponseOver5m > 0 && attentionFilter !== "NO_RESPONSE" ? "border-red-400 text-red-700 bg-red-50/70 hover:bg-red-100/70 dark:bg-red-950/30 dark:text-red-300" : ""}`}
+                            onClick={() => toggleAttentionChip("NO_RESPONSE", "PENDING")}
+                        >
+                            <Clock className="h-3.5 w-3.5 mr-1" />
+                            Shop No Response (&gt;5m)
+                            <span className="ml-1.5 px-1.5 py-0.2 rounded-full bg-background/80 font-bold">
+                                {attentionSummary.shopNoResponseOver5m}
+                            </span>
+                        </Button>
+
+                        <Button
+                            size="sm"
+                            variant={attentionFilter === "COOKING_NO_RIDER" ? "default" : "outline"}
+                            className={`h-8 text-xs ${attentionSummary.cookingNoRiderOver30m > 0 && attentionFilter !== "COOKING_NO_RIDER" ? "border-amber-400 text-amber-800 bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/30 dark:text-amber-300" : ""}`}
+                            onClick={() => toggleAttentionChip("COOKING_NO_RIDER", "COOKING")}
+                        >
+                            <ChefHat className="h-3.5 w-3.5 mr-1" />
+                            Cooking / No Rider (&gt;30m)
+                            <span className="ml-1.5 px-1.5 py-0.2 rounded-full bg-background/80 font-bold">
+                                {attentionSummary.cookingNoRiderOver30m}
+                            </span>
+                        </Button>
+
+                        <Button
+                            size="sm"
+                            variant={attentionFilter === "SEARCHING_RIDER" ? "default" : "outline"}
+                            className={`h-8 text-xs ${attentionSummary.searchingRiderOver5m > 0 && attentionFilter !== "SEARCHING_RIDER" ? "border-orange-400 text-orange-800 bg-orange-50 hover:bg-orange-100 dark:bg-orange-950/30 dark:text-orange-300" : ""}`}
+                            onClick={() => toggleAttentionChip("SEARCHING_RIDER", ALL)}
+                        >
+                            <Bike className="h-3.5 w-3.5 mr-1" />
+                            Rider Searching Slow (&gt;5m)
+                            <span className="ml-1.5 px-1.5 py-0.2 rounded-full bg-background/80 font-bold">
+                                {attentionSummary.searchingRiderOver5m}
+                            </span>
+                        </Button>
+
+                        <Button
+                            size="sm"
+                            variant={attentionFilter === "ON_THE_WAY_DELAYED" ? "default" : "outline"}
+                            className={`h-8 text-xs ${attentionSummary.onTheWayOver50m > 0 && attentionFilter !== "ON_THE_WAY_DELAYED" ? "border-purple-400 text-purple-800 bg-purple-50 hover:bg-purple-100 dark:bg-purple-950/30 dark:text-purple-300" : ""}`}
+                            onClick={() => toggleAttentionChip("ON_THE_WAY_DELAYED", "ON_THE_WAY")}
+                        >
+                            <Truck className="h-3.5 w-3.5 mr-1" />
+                            ON_THE_WAY Delayed (&gt;50m)
+                            <span className="ml-1.5 px-1.5 py-0.2 rounded-full bg-background/80 font-bold">
+                                {attentionSummary.onTheWayOver50m}
+                            </span>
+                        </Button>
+
+                        <Button
+                            size="sm"
+                            variant="outline"
+                            className={`h-8 text-xs ml-auto ${attentionSummary.unmatchedOrRefundCount > 0 ? "border-red-400 text-red-700 bg-red-50 hover:bg-red-100 dark:bg-red-950/30 dark:text-red-300" : ""}`}
+                            onClick={() => navigate("/payment/bank-bridge")}
+                        >
+                            <CreditCard className="h-3.5 w-3.5 mr-1" />
+                            Unmatched / Refund
+                            <span className="ml-1.5 px-1.5 py-0.2 rounded-full bg-background/80 font-bold">
+                                {attentionSummary.unmatchedOrRefundCount}
+                            </span>
+                        </Button>
+                    </CardContent>
+                </Card>
+            )}
 
             {/* Filters */}
             <Card>

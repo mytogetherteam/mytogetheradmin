@@ -11,11 +11,14 @@ import { Textarea } from "@/components/ui/textarea";
 import {
     Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
-import { CheckCircle2, ShieldCheck } from "lucide-react";
+import { Bike, CheckCircle2, Copy, LifeBuoy, ShieldCheck } from "lucide-react";
+import { toast } from "sonner";
 import {
     useApproveCompanyPaymentMutation,
+    useDispatchLalamoveMutation,
     useUpdateOrderStatusMutation,
 } from "@/hooks/orders/useOrders";
+import { orderAddressText } from "./order-format";
 import {
     orderStatusActionSchema,
     orderStatusActionDefaults,
@@ -31,6 +34,7 @@ interface Props {
 export function OrderStatusActionCard({ order }: Props) {
     const updateStatus = useUpdateOrderStatusMutation(String(order.id));
     const approveCompanyPayment = useApproveCompanyPaymentMutation(String(order.id));
+    const dispatchLalamove = useDispatchLalamoveMutation(String(order.id));
     const [manualNote, setManualNote] = useState("");
 
     const {
@@ -53,8 +57,61 @@ export function OrderStatusActionCard({ order }: Props) {
         String(order.displayDeliveryFee ?? "").toUpperCase() === "FREE" ||
         String(order.estimatedDeliveryFeeLabel ?? "").toUpperCase() === "FREE";
     const isVerifiedShop = Boolean(order.isVerified || order.isVerifiedShop);
+    const isPickupOrder = [order.orderType, order.deliveryType].some((value) => {
+        const type = (value ?? "").trim().toUpperCase().replace(/[\s-]+/g, "_");
+        return type === "PICK_UP" || type === "PICKUP";
+    });
     const isCodOrder = String(order.paymentChannel ?? "").toUpperCase() === "COD";
     const isCompanySlip = String(order.paymentChannel ?? "").toUpperCase() === "COMPANY_SLIP";
+    const canAdminRedispatchLalamove =
+        isVerifiedShop &&
+        !isPickupOrder &&
+        ["PAYMENT_VERIFIED", "COOKING", "READY_FOR_PICKUP", "ON_THE_WAY"].includes(
+            String(order.status).toUpperCase(),
+        ) &&
+        String(order.lalamoveStatus ?? "").toUpperCase() !== "COMPLETED";
+
+    const handleCopyGrabExpressInfo = () => {
+        const orderRef = order.lastOrderNo || `#${order.id}`;
+        const shopGps =
+            order.shopLatitude != null && order.shopLongitude != null
+                ? `https://maps.google.com/?q=${order.shopLatitude},${order.shopLongitude}`
+                : "N/A";
+        const custGps =
+            order.lat != null && order.lon != null
+                ? `https://maps.google.com/?q=${order.lat},${order.lon}`
+                : "N/A";
+        const custAddress = [
+            orderAddressText(order),
+            order.buildingName ? `Building: ${order.buildingName}` : null,
+            order.floor ? `Floor: ${order.floor}` : null,
+            order.note ? `Note: ${order.note}` : null,
+        ]
+            .filter(Boolean)
+            .join(" | ");
+
+        const text = [
+            `🆘 MYTOGETHER BACKUP DELIVERY (GrabExpress / Bolt)`,
+            `Order: ${orderRef} (${order.status})`,
+            order.handoverPin ? `Handover PIN: ${order.handoverPin}` : null,
+            `Payment: ${order.paymentChannel || "SLIP"} · ฿${Number(order.totalAmount || 0).toFixed(2)}`,
+            `--- PICKUP (SHOP) ---`,
+            `Shop: ${order.shopName}${order.shopNameMm ? ` (${order.shopNameMm})` : ""}`,
+            `Phone: ${order.shopPhone || "N/A"}`,
+            `Address: ${order.shopAddress || "N/A"}`,
+            `GPS: ${shopGps}`,
+            `--- DROPOFF (CUSTOMER) ---`,
+            `Customer: ${order.userFullName || order.customerName || "Customer"}`,
+            `Phone: ${order.userPhone || "N/A"}`,
+            `Address: ${custAddress || "N/A"}`,
+            `GPS: ${custGps}`,
+        ]
+            .filter(Boolean)
+            .join("\n");
+
+        void navigator.clipboard.writeText(text);
+        toast.success(`Copied backup GrabExpress info for ${orderRef}`);
+    };
     const canManualConfirmCompanyPayment =
         isCompanySlip &&
         ["PENDING", "PAYMENT_SLIP_REQUESTED", "AWAITING_APPROVAL", "REVISED"].includes(
@@ -162,6 +219,52 @@ export function OrderStatusActionCard({ order }: Props) {
                                 ? "Confirming payment..."
                                 : `Manual Confirm Paid (฿${Number(order.totalAmount || 0).toFixed(2)})`}
                         </Button>
+                    </div>
+                )}
+
+                {!isPickupOrder && (
+                    <div className="rounded-lg border border-orange-500/30 bg-orange-500/5 p-3 space-y-2">
+                        <div className="flex items-center gap-1.5 text-xs font-semibold text-orange-800 dark:text-orange-300">
+                            <LifeBuoy className="h-3.5 w-3.5" />
+                            <span>1-Click Admin Rescue Toolkit</span>
+                        </div>
+                        <div className="flex flex-col gap-2">
+                            <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                className="w-full justify-start text-xs"
+                                onClick={handleCopyGrabExpressInfo}
+                            >
+                                <Copy className="h-3.5 w-3.5 mr-2 shrink-0" />
+                                Copy Backup GrabExpress Info
+                            </Button>
+                            {canAdminRedispatchLalamove && (
+                                <Button
+                                    type="button"
+                                    size="sm"
+                                    variant="outline"
+                                    className="w-full justify-start text-xs border-orange-400 text-orange-700 hover:bg-orange-50 dark:text-orange-300"
+                                    disabled={dispatchLalamove.isPending}
+                                    onClick={() => {
+                                        if (
+                                            window.confirm(
+                                                `Re-dispatch Lalamove rider for order ${order.lastOrderNo || `#${order.id}`} (bypassing shop penalty lock)?`,
+                                            )
+                                        ) {
+                                            dispatchLalamove.mutate({ bypassPolicyLock: true });
+                                        }
+                                    }}
+                                >
+                                    <Bike className="h-3.5 w-3.5 mr-2 shrink-0" />
+                                    {dispatchLalamove.isPending
+                                        ? "Dispatching Lalamove..."
+                                        : order.lalamoveDispatchLocked
+                                          ? "Admin Re-Dispatch Lalamove (Bypass Lock)"
+                                          : "Admin Re-Dispatch Lalamove"}
+                                </Button>
+                            )}
+                        </div>
                     </div>
                 )}
 

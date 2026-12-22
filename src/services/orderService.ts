@@ -73,10 +73,16 @@ export interface Order {
   shopName: string;
   shopNameMm?: string;
   shopImageUrl?: string;
+  shopPhone?: string | null;
+  shopAddress?: string | null;
   isVerified?: boolean;
   isVerifiedShop?: boolean;
   shopLatitude?: number | null;
   shopLongitude?: number | null;
+  handoverPin?: string | null;
+  serviceFee?: number | null;
+  platformTip?: number | null;
+  lalamovePriorityFee?: number | null;
   lalamoveOrderId?: string | null;
   lalamoveStatus?: string | null;
   lalamoveDispatchLocked?: boolean;

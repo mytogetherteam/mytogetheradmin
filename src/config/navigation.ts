@@ -105,6 +105,7 @@ export const navigationConfig: NavGroup[] = [
                 items: [
                     { title: "Live Order Board", url: "/orders/board", icon: ClipboardList, roles: AdminRole.ADMIN },
                     { title: "Order History", url: "/orders/history", icon: History, roles: AdminRole.ADMIN_FINANCE },
+                    { title: "Verified Shops Health", url: "/orders/verified-health", icon: Shield, roles: AdminRole.ADMIN },
                     { title: "Delivery Range", url: "/orders/delivery-range", icon: MapPin, roles: AdminRole.ADMIN },
                     { title: "Fees & Tips", url: "/system/fees-tips", icon: Gift, roles: AdminRole.ADMIN }
                 ]
@@ -202,6 +203,7 @@ export const navigationConfig: NavGroup[] = [
                 icon: Wallet,
                 tooltip: "Platform Accounts & Bank Payment Bridge",
                 items: [
+                    { title: "Daily Shop Payouts", url: "/payment/shop-payouts", icon: Wallet },
                     { title: "Bank Bridge & Deposits", url: "/payment/bank-bridge", icon: Receipt },
                     { title: "Manage Accounts", url: "/platform-payment-accounts/manage", icon: List },
                     { title: "Add Account", url: "/platform-payment-accounts/create", icon: Plus }
