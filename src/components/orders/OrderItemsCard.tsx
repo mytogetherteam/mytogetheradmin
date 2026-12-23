@@ -58,7 +58,11 @@ export function OrderItemsCard({ order }: { order: Order }) {
                         <span className="text-muted-foreground">Delivery Fee</span>
                         <span className={order.isFreeDelivery || String(order.displayDeliveryFee ?? "").toUpperCase() === "FREE" ? "font-medium text-emerald-600" : undefined}>
                             {order.isFreeDelivery
-                                ? "FREE"
+                                ? order.stampFreeDelivery
+                                    ? order.stampFreeDeliverySource === "SHOP"
+                                        ? "FREE · Shop stamp"
+                                        : "FREE · MyTogether stamp"
+                                    : "FREE"
                                 : renderCurrency(order.displayDeliveryFee ?? order.deliveryFee)}
                         </span>
                     </div>
