@@ -62,6 +62,7 @@ const CreatePromotion = lazy(() => import("@/pages/promotions/CreatePromotion"))
 const ReferralManagement = lazy(() => import("@/pages/referrals/ReferralManagement"));
 const ReferralCodeDetail = lazy(() => import("@/pages/referrals/ReferralCodeDetail"));
 const AppLanguageControl = lazy(() => import("@/pages/system/AppLanguageControl"));
+const StampProgramPage = lazy(() => import("@/pages/stamps/StampProgramPage"));
 const ManageMasterMenuCategories = lazy(() => import("@/pages/master-menu-categories/ManageMasterMenuCategories"));
 const CreateMasterMenuCategory = lazy(() => import("@/pages/master-menu-categories/CreateMasterMenuCategory"));
 const ManageCollections = lazy(() => import("@/pages/collections/ManageCollections"));
@@ -362,6 +363,7 @@ function App() {
                 {/* Shop Coupons */}
                 <Route path="/marketing/nearby-radius" element={<NearbyRadiusPage />} />
                 <Route path="/shop-coupons/manage" element={<ManageShopCoupons />} />
+                <Route path="/stamps/manage" element={<StampProgramPage />} />
                 <Route path="/shop-coupons/create" element={<CreateShopCoupon />} />
 
                 {/* Subscriptions & Plans */}

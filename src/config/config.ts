@@ -64,6 +64,7 @@ export const config = {
         base: '/api/admin/shop-coupons',
         detail: (id: number) => `/api/admin/shop-coupons/${id}`,
       },
+      stamps: '/api/admin/stamps',
       socialReactions: {
         base: '/api/admin/social-reactions',
         detail: (id: number) => `/api/admin/social-reactions/${id}`,

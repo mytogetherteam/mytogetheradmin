@@ -106,6 +106,8 @@ export interface Order {
   displayDeliveryFee?: string | null;
   discountAmount?: number | null;
   displayDiscountAmount?: string | null;
+  stampShopDiscountAmount?: number | null;
+  stampGlobalDiscountAmount?: number | null;
   transactionDiscount?: number | null;
   displayTransactionDiscount?: string | null;
   isFreeDelivery?: boolean;

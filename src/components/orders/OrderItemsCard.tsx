@@ -70,6 +70,14 @@ export function OrderItemsCard({ order }: { order: Order }) {
                             </span>
                         </div>
                     )}
+                    {((order.stampShopDiscountAmount ?? 0) + (order.stampGlobalDiscountAmount ?? 0)) > 0 && (
+                        <div className="flex justify-between text-sm">
+                            <span className="text-muted-foreground">Stamp Discount</span>
+                            <span className="text-emerald-600">
+                                -{renderCurrency((order.stampShopDiscountAmount ?? 0) + (order.stampGlobalDiscountAmount ?? 0))}
+                            </span>
+                        </div>
+                    )}
                     {(order.transactionDiscount ?? 0) > 0 && (
                         <div className="flex justify-between text-sm">
                             <span className="text-muted-foreground">Shop Discount</span>
