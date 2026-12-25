@@ -2,6 +2,8 @@ import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { adminOpsService } from "@/services/adminOpsService";
+import { deliveryRangeService } from "@/services/deliveryRangeService";
+import { Switch } from "@/components/ui/switch";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -21,6 +23,7 @@ import {
   Lock,
   MapPin,
   Phone,
+  PlayCircle,
   Power,
   RefreshCw,
   Search,
@@ -57,6 +60,28 @@ export default function VerifiedShopsHealthPage() {
     queryKey: ["verified-shops-health"],
     queryFn: () => adminOpsService.getVerifiedShopsHealth(),
     refetchInterval: 45_000,
+  });
+
+  const { data: demoMode, refetch: refetchDemoMode } = useQuery({
+    queryKey: ["verified-shop-demo-mode"],
+    queryFn: () => deliveryRangeService.getDemoMode(),
+    refetchInterval: 30_000,
+  });
+
+  const demoModeMutation = useMutation({
+    mutationFn: (enabled: boolean) =>
+      deliveryRangeService.updateDemoMode(enabled),
+    onSuccess: (res) => {
+      toast.success(
+        res.enabled
+          ? "Verified Shop Demo Mode turned ON (User & Shop apps)."
+          : "Verified Shop Demo Mode turned OFF.",
+      );
+      void queryClient.invalidateQueries({
+        queryKey: ["verified-shop-demo-mode"],
+      });
+    },
+    onError: (err) => handleApiError(err, "Failed to update Demo Mode"),
   });
 
   const reopenMutation = useMutation({
@@ -106,7 +131,10 @@ export default function VerifiedShopsHealthPage() {
         <Button
           variant="outline"
           size="sm"
-          onClick={() => refetch()}
+          onClick={() => {
+            void refetch();
+            void refetchDemoMode();
+          }}
           disabled={isFetching}
         >
           <RefreshCw
@@ -115,6 +143,62 @@ export default function VerifiedShopsHealthPage() {
           Refresh
         </Button>
       </div>
+
+      {/* Verified Shop Demo Order Flow Toggle */}
+      <Card
+        className={
+          demoMode?.enabled
+            ? "border-primary/40 bg-primary/5"
+            : "border-border"
+        }
+      >
+        <CardContent className="flex flex-wrap items-center justify-between gap-4 py-4">
+          <div className="flex items-start gap-3">
+            <div
+              className={`rounded-xl p-2.5 ${
+                demoMode?.enabled
+                  ? "bg-primary/15 text-primary"
+                  : "bg-muted text-muted-foreground"
+              }`}
+            >
+              <PlayCircle className="h-5 w-5" />
+            </div>
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-semibold text-sm">
+                  Verified Shop Demo Order Flow
+                </span>
+                <Badge
+                  variant={demoMode?.enabled ? "default" : "secondary"}
+                  className={
+                    demoMode?.enabled ? "bg-emerald-600 hover:bg-emerald-600" : ""
+                  }
+                >
+                  {demoMode?.enabled ? "DEMO MODE ON" : "DEMO MODE OFF"}
+                </Badge>
+              </div>
+              <p className="text-xs text-muted-foreground mt-1 max-w-2xl">
+                When ON, Verified Shop detail pages in both{" "}
+                <strong>MyTogether User App</strong> and{" "}
+                <strong>MyShop App</strong> show an interactive demo order flow
+                (Dynamic QR Payment → Auto-Verified → Rider Search → Live Map
+                Pickup &amp; Delivery → Proof of Delivery). Zero real orders,
+                charges, or Lalamove dispatches are created.
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center gap-3">
+            <span className="text-xs font-medium text-muted-foreground">
+              {demoMode?.enabled ? "Enabled" : "Disabled"}
+            </span>
+            <Switch
+              checked={Boolean(demoMode?.enabled)}
+              disabled={demoModeMutation.isPending}
+              onCheckedChange={(checked) => demoModeMutation.mutate(checked)}
+            />
+          </div>
+        </CardContent>
+      </Card>
 
       {/* Summary KPI Row */}
       <div className="grid grid-cols-2 gap-4 md:grid-cols-5">

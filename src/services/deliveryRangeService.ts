@@ -142,6 +142,21 @@ class DeliveryRangeService {
       {},
     );
   }
+
+  async getDemoMode(): Promise<{ enabled: boolean; updatedAt: string }> {
+    return apiClient.get<{ enabled: boolean; updatedAt: string }>(
+      `${config.endpoints.admin.system.deliveryRange}/demo-mode`,
+    );
+  }
+
+  async updateDemoMode(
+    enabled: boolean,
+  ): Promise<{ enabled: boolean; updatedAt: string }> {
+    return apiClient.put<{ enabled: boolean; updatedAt: string }>(
+      `${config.endpoints.admin.system.deliveryRange}/demo-mode`,
+      { enabled },
+    );
+  }
 }
 
 export const deliveryRangeService = new DeliveryRangeService();

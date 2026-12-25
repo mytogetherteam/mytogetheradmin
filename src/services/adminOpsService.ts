@@ -165,6 +165,23 @@ export const adminOpsService = {
     );
   },
 
+  async revertShopPayoutPaid(payload: {
+    shopId: number;
+    date?: string;
+    reason?: string;
+  }): Promise<{
+    ok: boolean;
+    shopId: number;
+    date: string;
+    status: 'PENDING';
+    note: string;
+  }> {
+    return apiClient.post(
+      '/api/admin/shop-payouts/revert-paid',
+      payload,
+    );
+  },
+
   async getVerifiedShopsHealth(): Promise<VerifiedShopsHealthResponse> {
     return apiClient.get<VerifiedShopsHealthResponse>(
       '/api/admin/shop-payouts/verified-health',

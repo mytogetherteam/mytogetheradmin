@@ -32,6 +32,7 @@ import {
   ExternalLink,
   Landmark,
   RefreshCw,
+  RotateCcw,
   Search,
   Send,
   ShieldAlert,
@@ -83,6 +84,12 @@ export default function ShopPayoutsPage() {
   const [deductPenalties, setDeductPenalties] = useState(false);
   const [sendTelegramReceipt, setSendTelegramReceipt] = useState(true);
 
+  // Revert Paid Dialog state
+  const [revertTarget, setRevertTarget] = useState<ShopDailyPayoutRow | null>(
+    null,
+  );
+  const [revertReason, setRevertReason] = useState("");
+
   const { data, isLoading, isFetching, refetch } = useQuery({
     queryKey: ["admin-shop-payouts", date, includeZero],
     queryFn: () => adminOpsService.getDailyPayoutBoard(date, includeZero),
@@ -124,6 +131,28 @@ export default function ShopPayoutsPage() {
       });
     },
     onError: (err) => handleApiError(err, "Failed to mark shop payout paid"),
+  });
+
+  const revertPaidMutation = useMutation({
+    mutationFn: () => {
+      if (!revertTarget) throw new Error("No shop selected");
+      return adminOpsService.revertShopPayoutPaid({
+        shopId: revertTarget.shopId,
+        date: data?.date || date,
+        reason: revertReason.trim() || undefined,
+      });
+    },
+    onSuccess: (res) => {
+      toast.success(
+        `Reverted ${revertTarget?.shopName ?? `Shop #${res.shopId}`} (${res.date}) back to PENDING`,
+      );
+      setRevertTarget(null);
+      setRevertReason("");
+      void queryClient.invalidateQueries({
+        queryKey: ["admin-shop-payouts"],
+      });
+    },
+    onError: (err) => handleApiError(err, "Failed to revert payout status"),
   });
 
   const openMarkPaidModal = (row: ShopDailyPayoutRow) => {
@@ -652,17 +681,33 @@ export default function ShopPayoutsPage() {
                       </TableCell>
 
                       <TableCell className="text-right">
-                        <Button
-                          size="sm"
-                          variant={
-                            row.payoutStatus === "PAID" ? "outline" : "default"
-                          }
-                          onClick={() => openMarkPaidModal(row)}
-                        >
-                          {row.payoutStatus === "PAID"
-                            ? "Update / Resend"
-                            : "Mark Paid"}
-                        </Button>
+                        <div className="inline-flex items-center justify-end gap-1.5">
+                          <Button
+                            size="sm"
+                            variant={
+                              row.payoutStatus === "PAID" ? "outline" : "default"
+                            }
+                            onClick={() => openMarkPaidModal(row)}
+                          >
+                            {row.payoutStatus === "PAID"
+                              ? "Update / Resend"
+                              : "Mark Paid"}
+                          </Button>
+                          {row.payoutStatus === "PAID" && (
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              className="text-amber-700 hover:text-amber-800 hover:bg-amber-50 dark:text-amber-400 dark:hover:bg-amber-950/40 px-2"
+                              title="Undo Mark Paid (Revert to PENDING)"
+                              onClick={() => {
+                                setRevertTarget(row);
+                                setRevertReason("");
+                              }}
+                            >
+                              <RotateCcw className="h-3.5 w-3.5" />
+                            </Button>
+                          )}
+                        </div>
                       </TableCell>
                     </TableRow>
                   );
@@ -817,6 +862,62 @@ export default function ShopPayoutsPage() {
               {markPaidMutation.isPending
                 ? "Saving..."
                 : `Confirm Paid (${fmtThb(computedModalPayable)})`}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Revert Paid Confirmation Dialog */}
+      <Dialog
+        open={Boolean(revertTarget)}
+        onOpenChange={(open) => {
+          if (!open) setRevertTarget(null);
+        }}
+      >
+        <DialogContent className="sm:max-w-[440px]">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-amber-700 dark:text-amber-400">
+              <RotateCcw className="h-4 w-4" />
+              Revert Payout Back to PENDING?
+            </DialogTitle>
+            <DialogDescription>
+              {revertTarget?.shopName} · {data?.date || date}
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-3 py-2 text-sm">
+            <p className="text-xs text-muted-foreground">
+              Use this only if this shop was mistakenly marked PAID. The payout status will return to{" "}
+              <strong>PENDING</strong> and an audit entry will be recorded on the payout ledger.
+            </p>
+            <div className="space-y-1.5">
+              <label className="text-xs font-medium">
+                Reason (Optional — recorded in audit log)
+              </label>
+              <Input
+                placeholder="e.g. Marked wrong shop by mistake"
+                value={revertReason}
+                onChange={(e) => setRevertReason(e.target.value)}
+              />
+            </div>
+          </div>
+
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => setRevertTarget(null)}
+              disabled={revertPaidMutation.isPending}
+            >
+              Cancel
+            </Button>
+            <Button
+              variant="destructive"
+              onClick={() => revertPaidMutation.mutate()}
+              disabled={revertPaidMutation.isPending}
+            >
+              {revertPaidMutation.isPending
+                ? "Reverting..."
+                : "Confirm Revert to PENDING"}
             </Button>
           </DialogFooter>
         </DialogContent>
