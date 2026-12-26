@@ -166,7 +166,7 @@ export default function VerifiedShopsHealthPage() {
             <div>
               <div className="flex flex-wrap items-center gap-2">
                 <span className="font-semibold text-sm">
-                  Verified Shop Demo Order Flow
+                  MyTogether Shop Demo Order Flow
                 </span>
                 <Badge
                   variant={demoMode?.enabled ? "default" : "secondary"}
@@ -178,12 +178,11 @@ export default function VerifiedShopsHealthPage() {
                 </Badge>
               </div>
               <p className="text-xs text-muted-foreground mt-1 max-w-2xl">
-                When ON, Verified Shop detail pages in both{" "}
+                When ON, <strong>only MyTogether Shop</strong> (testing/demo shop)
+                shows the interactive demo order flow in both{" "}
                 <strong>MyTogether User App</strong> and{" "}
-                <strong>MyShop App</strong> show an interactive demo order flow
-                (Dynamic QR Payment → Auto-Verified → Rider Search → Live Map
-                Pickup &amp; Delivery → Proof of Delivery). Zero real orders,
-                charges, or Lalamove dispatches are created.
+                <strong>MyShop App</strong>. All other merchant shops stay hidden.
+                Zero real orders, charges, or Lalamove dispatches are created.
               </p>
             </div>
           </div>
